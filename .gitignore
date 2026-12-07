@@ -1,0 +1,19 @@
+# Firmware build outputs
+firmware/build/
+!firmware/dist/
+
+# GitHub Pages staging
+_site/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+
+# Logs & temporary files
+*.log
+/tmp/
+node_modules/

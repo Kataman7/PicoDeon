@@ -1,0 +1,28 @@
+name: Feature Request
+description: Suggest a new capability, layout, SoundFont option, or protocol improvement.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Clear and concise description of what you would like to add or change.
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Use Case
+      description: How does this improve playing, remapping, or building a PicoDeon?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Target Area
+      options:
+        - Firmware (RP2040)
+        - Web Player / Audio
+        - Remap Studio
+        - Documentation / Tooling

@@ -1,39 +1,36 @@
-# Tutoriel – Utiliser le Picodeon (clavier MIDI)
+# Tutoriel – Utiliser le PicoDeon (clavier MIDI)
 
-## 1. Connexion à l’ordinateur
+## 1. Connexion à l’ordinateur & Web Player
 
-Branche le **Picodeon** à ton ordinateur via USB.  
-Sur **Windows**, un bip de connexion confirme qu’il est reconnu.  
-Sur **macOS**, aucun son particulier, mais le clavier est détecté automatiquement.
+Branche le **PicoDeon** à ton ordinateur via USB-C.  
+Aucun pilote n'est nécessaire sous **Windows**, **macOS**, **Linux** ou **Android** (USB-MIDI natif).
 
-## 2. Test rapide du Picodeon
+Pour jouer immédiatement, remapper tes 7 layouts (`C-System`, `B-System`, `Isomorphic`, `Chromatic`, `Custom 1..3`) ou mettre à jour le firmware en 1 clic :
 
-Pour vérifier que tout fonctionne, ouvre :  
-https://dotpiano.com/
+- Ouvre le **PicoDeon Web Player** : https://picodeon.fr/ *(dans Chrome, Edge, Brave ou Opera)*
+- Clique n'importe où pour démarrer le synthétiseur AudioWorklet intégré (`GeneralUser GS`), choisis ton instrument et joue directement !
+- Dans l'onglet **Remap**, appuie sur une touche physique du PicoDeon (ou clique à l'écran) pour modifier les slots, puis clique sur **Save to PicoDeon**.
+- Dans l'onglet **Firmware**, clique sur **Update** lorsqu'une nouvelle version est disponible.
 
-Le Picodeon est reconnu directement et chaque touche doit produire un son.
+---
 
-## 3. Utilisation sur téléphone Android
+## 2. Utilisation sur téléphone Android
 
-<!-- Image : App Piano Synthétiseur de musique -->
-![App Piano Synthétiseur de musique](https://github.com/Kataman7/PicoDeon/blob/main/img/screen4.png)
+![App Piano Synthétiseur de musique](./img/screen4.png)
 
 Installe l’application **Piano Synthétiseur de musique** :  
 https://play.google.com/store/apps/details?id=com.flexbyte.pianosynth
 
-Ouvre ensuite les **paramètres** de l’application.  
+Ouvre ensuite les **paramètres** de l’application :
 
-<!-- Image : application + icône paramètres -->
-![Paramètres de l'application](https://github.com/Kataman7/PicoDeon/blob/main/img/screen1.png)
+![Paramètres de l'application](./img/screen1.png)
 
-Va dans l’onglet **MIDI**.  
+Va dans l’onglet **MIDI** :
 
-<!-- Image : onglet MIDI -->
-![Onglet MIDI](https://github.com/Kataman7/PicoDeon/blob/main/img/screen2.png)
+![Onglet MIDI](./img/screen2.png)
 
-Sélectionne **Picodeon** comme périphérique MIDI.  
+Sélectionne **PicoDeon** comme périphérique MIDI :
 
-<!-- Image : Picodeon sélectionné -->
-![Picodeon sélectionné](https://github.com/Kataman7/PicoDeon/blob/main/img/screen3.png)
+![PicoDeon sélectionné](./img/screen3.png)
 
 Une fois la configuration terminée, tu peux jouer immédiatement sur ton téléphone 🎶

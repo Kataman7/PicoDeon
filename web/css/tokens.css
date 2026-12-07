@@ -1,0 +1,144 @@
+*,
+*::before,
+*::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  --bg: #f0f0f3;
+  --card: #ffffff;
+  --surface-subtle: #e5e5ea;
+  --border: #d6d6de;
+  --text: #1d1d1f;
+  --text-muted: #76767c;
+  --accent: #1d1d1f;
+  --ok: #2e6f40;
+  --ok-soft: rgba(46, 111, 64, 0.1);
+  --warn: #8a6418;
+  --error: #b91c1c;
+  --error-soft: rgba(185, 28, 28, 0.08);
+  --key-scale: 1;
+  --gap-scale: 1;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-family: "Quattrocento", serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.view-container {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  transition: opacity 0.3s ease, visibility 0.3s;
+}
+
+.view-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  transition: opacity 0.22s ease, visibility 0.22s;
+}
+
+.hidden-view {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  display: none !important;
+}
+
+.btn-link {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  padding: 0;
+  transition: color 0.15s;
+}
+
+.btn-link:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.btn-link:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn-ui {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  padding: 0.36rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.btn-ui:hover:not(:disabled) {
+  border-color: var(--text);
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.btn-ui:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.btn-ui.primary,
+.btn-ui.accent {
+  background: var(--text);
+  color: var(--bg);
+  border-color: var(--text);
+}
+
+.btn-ui.primary:hover:not(:disabled),
+.btn-ui.accent:hover:not(:disabled) {
+  opacity: 0.86;
+  background: var(--text);
+}
+
+.btn-ui.danger {
+  color: var(--error);
+  border-color: rgba(185, 28, 28, 0.35);
+}
+
+.btn-ui.danger:hover:not(:disabled) {
+  background: var(--error-soft);
+  border-color: var(--error);
+}

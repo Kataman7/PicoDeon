@@ -1,0 +1,15 @@
+{
+  "version": "2.3.0",
+  "major": 2,
+  "minor": 3,
+  "patch": 0,
+  "protocol_version": 1,
+  "hw_rev": 1,
+  "file": "picodeon-app-v2.3.0.bin",
+  "factory_uf2": "picodeon-factory-v2.3.0.uf2",
+  "size": 25948,
+  "crc32": "0xbc402243",
+  "crc32_u32": 3158319683,
+  "bootloader_size": 6720,
+  "notes": "Native RP2040 low-latency firmware (zero QMK, matrix telemetry, 7-slot remapping, Dual-Bank OTA)"
+}

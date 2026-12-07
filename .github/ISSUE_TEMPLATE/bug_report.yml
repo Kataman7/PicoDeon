@@ -1,0 +1,50 @@
+name: Bug Report
+description: Report a firmware, web player, keymap studio, or hardware issue.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! Please include exact firmware & browser details so we can reproduce it quickly.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Firmware (RP2040 / USB-MIDI / OTA)
+        - Web Player (Play / Audio / SoundFont)
+        - Remap Studio
+        - Hardware / 3D Files / PCB
+        - CI / Build / Documentation
+    validations:
+      required: true
+  - type: input
+    id: firmware_version
+    attributes:
+      label: Firmware Version
+      description: Check the Firmware tab in the web app (e.g. v2.3.0)
+      placeholder: v2.3.0
+  - type: input
+    id: environment
+    attributes:
+      label: OS & Browser
+      description: Web MIDI requires a Chromium-based browser (Chrome, Edge, Brave, Opera) over HTTPS or localhost.
+      placeholder: Linux / Chrome 131
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue and any error message shown.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Plug in PicoDeon
+        2. Open the Remap tab
+        3. ...
+    validations:
+      required: true

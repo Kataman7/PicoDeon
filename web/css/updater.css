@@ -1,0 +1,209 @@
+/* Open-canvas Editorial Firmware & Device Page */
+.device-view {
+  padding: 0.8rem 1.2rem 2rem;
+  overflow-y: auto;
+  align-items: center;
+}
+
+.device-grid {
+  max-width: 680px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.dev-card {
+  padding: 1.35rem 0;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.dev-card:last-child {
+  border-bottom: none;
+}
+
+.dev-card h3 {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.dev-kv {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 0.45rem 0.8rem;
+  font-size: 0.88rem;
+}
+
+.dev-label {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.dev-value {
+  font-weight: 700;
+  word-break: break-all;
+}
+
+.dev-value.ok { color: var(--ok); }
+.dev-value.muted { color: var(--text-muted); }
+
+.ota-dropzone {
+  border: 1.5px dashed var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.95rem;
+  text-align: center;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.ota-dropzone:hover,
+.ota-dropzone.drag-over {
+  border-color: var(--text);
+  color: var(--text);
+}
+
+.ota-file-info {
+  font-size: 0.82rem;
+  min-height: 1rem;
+}
+
+.ota-file-info.ok { color: var(--ok); font-weight: 700; }
+.ota-file-info.error { color: var(--error); font-weight: 700; }
+
+.ota-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.ota-progress-track {
+  width: 100%;
+  height: 6px;
+  background: var(--surface-subtle);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.ota-progress-bar {
+  height: 100%;
+  width: 0%;
+  background: var(--text);
+  transition: width 0.12s linear;
+}
+
+.ota-progress-text {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.ota-advanced {
+  margin-top: 0.25rem;
+}
+
+.ota-advanced summary {
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  user-select: none;
+  list-style: none;
+}
+
+.ota-advanced summary::-webkit-details-marker {
+  display: none;
+}
+
+.ota-advanced summary::before {
+  content: "▸ ";
+}
+
+.ota-advanced[open] summary::before {
+  content: "▾ ";
+}
+
+.ota-advanced summary:hover {
+  color: var(--text);
+}
+
+.ota-advanced-body {
+  margin-top: 0.65rem;
+  padding-left: 0.75rem;
+  border-left: 1.5px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.ota-advanced-desc {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.ota-advanced-desc code {
+  background: var(--surface-subtle);
+  padding: 0.08rem 0.3rem;
+  border-radius: 4px;
+  color: var(--text);
+}
+
+.dev-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.cfg-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem 1.25rem;
+}
+
+.cfg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.82rem;
+}
+
+.cfg-field label {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.cfg-field input,
+.cfg-field select {
+  padding: 0.36rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 0.84rem;
+}
+
+.recovery-steps {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+  list-style: none;
+}
+
+.recovery-steps code {
+  background: var(--surface-subtle);
+  padding: 0.08rem 0.3rem;
+  border-radius: 4px;
+  color: var(--text);
+}
+
+@media (max-width: 600px) {
+  .cfg-grid {
+    grid-template-columns: 1fr;
+  }
+}

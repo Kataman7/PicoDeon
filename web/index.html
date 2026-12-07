@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="description" content="PicoDeon Player is a browser-based keyboard instrument, key remapping studio, and firmware updater by Picokeebs.">
+  <meta name="keywords" content="PicoDeon, virtual keyboard, MIDI accordion, key remapper, firmware updater, Picokeebs">
+  <meta name="author" content="Picokeebs">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+  <meta name="theme-color" content="#f0f0f3">
+  <meta name="application-name" content="PicoDeon Player">
+
+  <link rel="canonical" href="https://picodeon.fr/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="PicoDeon Player">
+  <meta property="og:title" content="PicoDeon Player">
+  <meta property="og:description" content="Play PicoDeon in your browser, customize layouts, and update firmware in one click.">
+  <meta property="og:url" content="https://picodeon.fr/">
+  <meta property="og:image" content="https://picodeon.fr/icon.png">
+  <meta property="og:locale" content="en_US">
+
+  <title>PicoDeon Player</title>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/player.css">
+  <link rel="stylesheet" href="css/remap.css">
+  <link rel="stylesheet" href="css/updater.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Quattrocento:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/png" href="icon.png">
+</head>
+<body>
+  <div id="landingScreen" class="landing-screen">
+    <div class="title-container">
+      <h1 class="logo-title">PicoDeon</h1>
+      <p id="clickPrompt" class="click-prompt" data-text="Click anywhere to play" aria-label="Click anywhere to play"></p>
+    </div>
+  </div>
+
+  <div class="rotate-prompt">
+    <div class="rotate-icon">&#x21BB;</div>
+    <p>Rotate your device to landscape</p>
+  </div>
+
+  <div id="mainApp" class="view-container">
+    <header class="app-header">
+      <div class="nav-row">
+        <nav class="nav-tabs" aria-label="Workspace views">
+          <button type="button" class="nav-tab active" data-view-tab="play">Play</button>
+          <button type="button" class="nav-tab" data-view-tab="remap">Remap</button>
+          <button type="button" class="nav-tab" data-view-tab="device">
+            Firmware
+            <span id="navUpdateDot" class="nav-dot" title="Firmware update available"></span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- PLAY VIEW -->
+    <main id="playView" class="view-panel">
+      <div class="keyboard-stage">
+        <section id="keyboard" class="keyboard"></section>
+      </div>
+
+      <div id="playControlsBar" class="play-controls-bar">
+        <div class="control-group">
+          <div class="instrument-row">
+            <span id="currentInstrumentLabel" class="instrument-label">Accordion</span>
+            <button type="button" id="btnInstrument" class="btn-link">Change...</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <select id="playSlotSelect" title="Active PicoDeon Layout Slot"></select>
+        </div>
+
+        <div class="control-group">
+          <select id="midiInput"><option value="">— MIDI Input —</option></select>
+        </div>
+
+        <div class="control-group">
+          <div class="size-row">
+            <label for="sizeSlider">Key Size</label>
+            <input type="range" id="sizeSlider" min="50" max="150" value="100" step="10">
+            <input type="text" id="sizeInput" class="size-input" value="100" maxlength="3">
+            <button type="button" id="sizeReset" class="size-reset" title="Reset">&#x21BA;</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="size-row">
+            <label for="gapSlider">Gap</label>
+            <input type="range" id="gapSlider" min="0" max="200" value="100" step="10">
+            <input type="text" id="gapInput" class="size-input" value="100" maxlength="3">
+            <button type="button" id="gapReset" class="size-reset" title="Reset">&#x21BA;</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="size-row">
+            <label for="releaseSlider">Release</label>
+            <input type="range" id="releaseSlider" min="0.05" max="1" value="0.5" step="0.05">
+            <input type="text" id="releaseInput" class="size-input" value="0.5" maxlength="4">
+            <button type="button" id="releaseReset" class="size-reset" title="Reset">&#x21BA;</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="size-row">
+            <label for="transposeSlider">Octave</label>
+            <input type="range" id="transposeSlider" min="-2" max="2" value="0" step="1">
+            <input type="text" id="transposeInput" class="size-input" value="0" maxlength="2">
+            <button type="button" id="transposeReset" class="size-reset" title="Reset">&#x21BA;</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="size-row">
+            <label for="reverbSlider">Reverb</label>
+            <input type="range" id="reverbSlider" min="0" max="100" value="35" step="5">
+            <input type="text" id="reverbInput" class="size-input" value="35" maxlength="3">
+            <button type="button" id="reverbReset" class="size-reset" title="Reset">&#x21BA;</button>
+          </div>
+        </div>
+
+        <label class="toggle-label"><input type="checkbox" id="solfegeToggle"><span>Solfège</span></label>
+        <label class="toggle-label"><input type="checkbox" id="squareToggle"><span>Square</span></label>
+      </div>
+    </main>
+
+    <!-- REMAP STUDIO VIEW -->
+    <section id="remapView" class="view-panel remap-view hidden-view">
+      <div class="remap-topbar">
+        <div class="remap-slots-group">
+          <div id="remapSlotTabs" class="slot-tabs"></div>
+          <div class="layer-switch">
+            <button type="button" class="layer-btn active" data-remap-layer="0">Base</button>
+            <button type="button" class="layer-btn" data-remap-layer="1">Fn Layer</button>
+          </div>
+          <span id="remapFnLiveBadge" class="fn-live-badge">Fn held</span>
+        </div>
+
+        <div class="remap-save-group">
+          <button type="button" id="btnRemapUndo" class="btn-link" title="Ctrl+Z">Undo</button>
+          <button type="button" id="btnRemapRevert" class="btn-link">Revert</button>
+          <span id="remapDirtyBadge" class="dirty-badge">Synced</span>
+          <button type="button" id="btnRemapSaveDevice" class="btn-ui accent">Save to PicoDeon</button>
+        </div>
+      </div>
+
+      <div class="remap-stage">
+        <section id="remapKeyboard" class="keyboard remap-keyboard"></section>
+      </div>
+
+      <div class="remap-dock">
+        <p id="remapIdleHint" class="remap-idle-hint">Tip: drag any key onto another to swap them · Ctrl+Z to undo</p>
+
+        <div id="remapEditorArea" class="remap-editor-area hidden">
+          <div class="dock-tabs-row">
+            <div class="dock-tabs">
+              <button type="button" class="dock-tab active" data-dock-tab="note">Note</button>
+              <button type="button" class="dock-tab" data-dock-tab="action">Action</button>
+              <button type="button" class="dock-tab" data-dock-tab="row">Row Tools</button>
+            </div>
+            <label class="toggle-label"><input type="checkbox" id="remapAutoAdvance" checked><span>Auto-next key</span></label>
+          </div>
+
+          <div class="dock-panel" data-dock-panel="note">
+            <div class="piano-header">
+              <span>Click a note to assign it</span>
+              <div class="piano-oct-ctrl">
+                <button type="button" id="btnPianoOctDown" class="btn-mini">◀ Oct</button>
+                <span id="remapPianoOctLabel">C3 – C5</span>
+                <button type="button" id="btnPianoOctUp" class="btn-mini">Oct ▶</button>
+              </div>
+            </div>
+            <div id="remapPianoKeys" class="mini-piano"></div>
+          </div>
+
+          <div class="dock-panel hidden" data-dock-panel="action">
+            <div id="remapActionTiles" class="action-tiles"></div>
+            <div class="cc-row">
+              <span>MIDI CC:</span>
+              <select id="remapCcNumber" class="power-select">
+                <option value="64">64 Sustain</option>
+                <option value="1">1 Modulation</option>
+                <option value="11">11 Expression</option>
+                <option value="7">7 Volume</option>
+                <option value="66">66 Sostenuto</option>
+              </select>
+              <input type="number" id="remapCcValue" class="cc-val-input" min="0" max="127" value="127">
+              <button type="button" id="btnRemapAssignCc" class="btn-ui">Assign CC</button>
+            </div>
+          </div>
+
+          <div class="dock-panel hidden" data-dock-panel="row">
+            <div class="row-tools-bar">
+              <span>Fill this row:</span>
+              <select id="remapFillStep" class="power-select" title="Row fill interval">
+                <option value="3">+3 st (Accordion)</option>
+                <option value="2">+2 st (Whole Tone)</option>
+                <option value="1">+1 st (Chromatic)</option>
+                <option value="4">+4 st (Major 3rd)</option>
+              </select>
+              <button type="button" id="btnRemapFillRow" class="btn-ui">Fill Row</button>
+              <span>Whole layer:</span>
+              <button type="button" id="btnRemapTrDown" class="btn-ui">−1 st</button>
+              <button type="button" id="btnRemapTrUp" class="btn-ui">+1 st</button>
+              <button type="button" id="btnRemapOctDown" class="btn-ui">−1 Oct</button>
+              <button type="button" id="btnRemapOctUp" class="btn-ui">+1 Oct</button>
+              <button type="button" id="btnRemapMirror" class="btn-ui" title="Mirror left-right for left-handed layout">Mirror L/R</button>
+              <button type="button" id="btnRemapClearSlot" class="btn-ui danger" title="Clear all musical keys on this layer">Clear Layer</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DEVICE & FIRMWARE VIEW -->
+    <section id="deviceView" class="view-panel device-view hidden-view">
+      <div class="device-grid">
+        <div class="dev-card">
+          <h3>Hardware</h3>
+          <div class="dev-kv">
+            <span class="dev-label">Status</span>
+            <span id="devConnStatus" class="dev-value muted">Not connected</span>
+            <span class="dev-label">Firmware</span>
+            <span id="devFwVersion" class="dev-value">—</span>
+            <span class="dev-label">Protocol</span>
+            <span id="devProtoVersion" class="dev-value">—</span>
+            <span class="dev-label">Board ID</span>
+            <span id="devBoardUid" class="dev-value">—</span>
+          </div>
+          <div class="dev-actions">
+            <button type="button" id="btnDevBootsel" class="btn-ui">Reboot to BOOTSEL (UF2)</button>
+          </div>
+          <p class="recovery-steps">First-time migration from QMK: hold top-left key <code>[0,0]</code> while plugging USB and drag <code>picodeon-factory-v*.uf2</code> (from <a href="https://github.com/Kataman7/PicoDeon/releases/latest" target="_blank" rel="noopener">GitHub Releases</a>) onto <code>RPI-RP2</code>.</p>
+        </div>
+
+        <div class="dev-card">
+          <h3>Firmware Update</h3>
+          <div class="dev-kv">
+            <span class="dev-label">Latest Online</span>
+            <span id="otaLatestVersion" class="dev-value">—</span>
+          </div>
+          <div id="otaReleaseNotes" class="status"></div>
+          <div class="dev-actions">
+            <button type="button" id="btnOtaCheck" class="btn-ui">Check Releases</button>
+            <button type="button" id="btnOtaFlashOnline" class="btn-ui accent" disabled>Install Online Release</button>
+          </div>
+
+          <div id="otaProgressWrap" class="ota-progress-wrap hidden">
+            <div class="ota-progress-track">
+              <div id="otaProgressBar" class="ota-progress-bar"></div>
+            </div>
+            <div id="otaProgressText" class="ota-progress-text"></div>
+          </div>
+
+          <details class="ota-advanced">
+            <summary>Advanced — Flash a custom firmware file (.bin)</summary>
+            <div class="ota-advanced-body">
+              <p class="ota-advanced-desc">For developers or custom builds: manually upload a local <code>picodeon-app-*.bin</code> file instead of using the official release above.</p>
+              <div id="otaDropZone" class="ota-dropzone">
+                Drop <strong>picodeon-app-*.bin</strong> here or click to browse
+              </div>
+              <input type="file" id="otaFileInput" accept=".bin" class="hidden">
+              <div id="otaLocalInfo" class="ota-file-info"></div>
+              <div class="dev-actions">
+                <button type="button" id="btnOtaFlashLocal" class="btn-ui primary" disabled>Flash Custom .bin</button>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div class="dev-card">
+          <h3>Hardware Settings</h3>
+          <div class="cfg-grid">
+            <div class="cfg-field">
+              <label for="cfgMidiChannel">MIDI Channel</label>
+              <select id="cfgMidiChannel">
+                <option value="0">Channel 1</option>
+                <option value="1">Channel 2</option>
+                <option value="2">Channel 3</option>
+                <option value="3">Channel 4</option>
+                <option value="4">Channel 5</option>
+                <option value="5">Channel 6</option>
+                <option value="6">Channel 7</option>
+                <option value="7">Channel 8</option>
+                <option value="8">Channel 9</option>
+                <option value="9">Channel 10</option>
+                <option value="10">Channel 11</option>
+                <option value="11">Channel 12</option>
+                <option value="12">Channel 13</option>
+                <option value="13">Channel 14</option>
+                <option value="14">Channel 15</option>
+                <option value="15">Channel 16</option>
+              </select>
+            </div>
+
+            <div class="cfg-field">
+              <label for="cfgVelocity">Fixed Velocity (1-127)</label>
+              <input type="number" id="cfgVelocity" min="1" max="127" value="100">
+            </div>
+
+            <div class="cfg-field">
+              <label for="cfgDefaultOctave">Default Octave (-3..+3)</label>
+              <input type="number" id="cfgDefaultOctave" min="-3" max="3" value="0">
+            </div>
+
+            <div class="cfg-field">
+              <label for="cfgDefaultTranspose">Default Transpose (-12..+12)</label>
+              <input type="number" id="cfgDefaultTranspose" min="-12" max="12" value="0">
+            </div>
+
+            <div class="cfg-field">
+              <label for="cfgDebouncePress">Press Lockout (ms)</label>
+              <input type="number" id="cfgDebouncePress" min="0" max="30" value="5">
+            </div>
+
+            <div class="cfg-field">
+              <label for="cfgDebounceRelease">Release Debounce (ms)</label>
+              <input type="number" id="cfgDebounceRelease" min="0" max="30" value="5">
+            </div>
+
+            <div class="cfg-field" style="grid-column: 1 / -1;">
+              <label for="cfgDupMode">Duplicate Note Behavior</label>
+              <select id="cfgDupMode">
+                <option value="0">Hold (Refcounted — smooth sustain across rows)</option>
+                <option value="1">Retrigger (Re-attack same note from second row)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="dev-actions">
+            <button type="button" id="btnCfgSave" class="btn-ui accent" disabled>Save Settings to Flash</button>
+            <button type="button" id="btnCfgFactoryReset" class="btn-link" disabled>Factory Reset</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- INSTRUMENT MODAL -->
+  <div id="instrumentModal" class="view-container instrument-view hidden-view">
+    <div class="modal-header">
+      <div class="modal-title-group">
+        <h2 class="modal-title">Select Instrument</h2>
+        <span id="soundfontNameLabel" class="soundfont-badge">GeneralUser GS</span>
+      </div>
+      <input type="text" id="instrumentSearch" class="instrument-search" placeholder="Search...">
+      <div class="modal-actions">
+        <button type="button" id="btnLoadSoundfont" class="btn-ui">Load .sf2 / .sf3</button>
+        <input type="file" id="soundfontFileInput" accept=".sf2,.sf3,.dls" class="hidden">
+        <button type="button" id="btnCloseModal" class="btn-link btn-close-text">Cancel</button>
+      </div>
+    </div>
+    <div id="instrumentGrid" class="instrument-grid"></div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

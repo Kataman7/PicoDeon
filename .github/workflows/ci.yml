@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  firmware-tests:
+    name: Firmware Host C Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile and run host unit tests
+        run: |
+          gcc -Wall -Wextra -Werror \
+            -Ifirmware/common \
+            -Ifirmware/app \
+            firmware/tests/test_common.c \
+            firmware/app/keymap.c \
+            firmware/common/crc.c \
+            firmware/common/sysex_codec.c \
+            -o /tmp/test_common
+          /tmp/test_common
+
+  firmware-build:
+    name: RP2040 Firmware Build
+    needs: firmware-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ARM GCC & build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+
+      - name: Cache Pico SDK 2.1.1
+        id: cache-sdk
+        uses: actions/cache@v4
+        with:
+          path: /tmp/pico-sdk
+          key: pico-sdk-2.1.1-tinyusb
+
+      - name: Fetch Pico SDK 2.1.1
+        if: steps.cache-sdk.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch 2.1.1 https://github.com/raspberrypi/pico-sdk.git /tmp/pico-sdk
+          cd /tmp/pico-sdk
+          git submodule update --init --depth 1 lib/tinyusb
+
+      - name: Build bootloader and application firmware
+        env:
+          PICO_SDK_PATH: /tmp/pico-sdk
+        run: |
+          cmake -S firmware -B firmware/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DPICO_BOARD=waveshare_rp2040_zero \
+            -DPICO_NO_PICOTOOL=1
+          cmake --build firmware/build -j"$(nproc)"
+          python3 firmware/tools/pack_firmware.py \
+            --bootloader firmware/build/bootloader/picodeon_bootloader.bin \
+            --app firmware/build/app/picodeon_app.bin \
+            --out-dir firmware/dist
+
+      - name: Upload built firmware artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-dist
+          path: firmware/dist/*
+
+  web-tests:
+    name: Web App Syntax & Unit Tests
+    needs: firmware-build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download built firmware artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: firmware-dist
+          path: firmware/dist
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check JS module syntax
+        run: |
+          for f in web/js/*.js; do
+            node --check "$f"
+          done
+
+      - name: Run web protocol & keymap tests
+        run: node --test web/tests/protocol.test.mjs

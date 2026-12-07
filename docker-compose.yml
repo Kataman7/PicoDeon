@@ -1,0 +1,9 @@
+services:
+  picodeon-player:
+    build: ./web
+    container_name: picodeon-player
+    ports:
+      - "8080:80"
+    volumes:
+      - ./firmware/dist:/usr/share/nginx/html/firmware:ro
+    restart: unless-stopped
