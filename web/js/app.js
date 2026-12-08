@@ -1,7 +1,6 @@
 import {
   ACT,
   INSTRUMENTS,
-  MATRIX_KEYS,
   NUM_SLOTS,
   clampMidi,
   cloneSlot,
@@ -11,7 +10,6 @@ import {
 import {
   CMD,
   DEFAULT_SETTINGS,
-  encodeSettingsPayload,
   parseInfoResponse,
   parseLayerResponse,
   parseSettingsResponse
@@ -165,7 +163,7 @@ function renderPlaySlotSelector() {
   for (let s = 0; s < state.slots.length; s++) {
     const opt = document.createElement('option');
     opt.value = String(s);
-    opt.textContent = `${s + 1}. ${state.slots[s]?.name || `Slot ${s + 1}`}`;
+    opt.textContent = `${s + 1}. ${state.slots[s]?.name || `Layout ${s + 1}`}`;
     els.playSlotSelect.appendChild(opt);
   }
   els.playSlotSelect.value = String(state.activeSlot);
@@ -403,6 +401,8 @@ async function performNativeHandshake() {
 }
 
 function renderMidiOptions(inputs, selectedId = '') {
+  const picoCount = inputs.filter((i) => midi.isPicoDeonName(i.name)).length;
+  els.selMidiInput.classList.toggle('hidden', picoCount < 2);
   els.selMidiInput.innerHTML = '<option value="">— MIDI Input —</option>';
   for (const input of inputs) {
     const opt = document.createElement('option');
@@ -674,11 +674,10 @@ function init() {
       renderPlaySlotSelector();
       updatePlayKeyboardView();
     },
-    onActiveSlotChanged: (nextActive, opts) => {
+    onActiveSlotChanged: (nextActive) => {
       state.activeSlot = nextActive;
       renderPlaySlotSelector();
       updatePlayKeyboardView();
-      if (opts?.forceReload) performNativeHandshake();
     },
     onStatus: setStatus
   });

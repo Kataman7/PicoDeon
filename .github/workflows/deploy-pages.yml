@@ -86,7 +86,7 @@ jobs:
         run: |
           rm -rf _site
           mkdir -p _site/firmware
-          cp web/index.html web/icon.png web/manifest.json web/CNAME _site/
+          cp web/index.html web/icon.png web/og-card.png web/manifest.json web/robots.txt web/sitemap.xml web/CNAME _site/
           cp -r web/css web/js web/vendor web/soundfonts _site/
           cp -r firmware/dist/. _site/firmware/
           touch _site/.nojekyll

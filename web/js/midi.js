@@ -35,9 +35,15 @@ export function hasSysEx() {
   return sysexEnabled;
 }
 
+function isVirtualThroughPort(name = '') {
+  return /midi\s*through/i.test(name);
+}
+
 export function getInputs() {
   if (!midiAccess) return [];
-  return Array.from(midiAccess.inputs.values()).filter((i) => i.state === 'connected');
+  return Array.from(midiAccess.inputs.values()).filter(
+    (i) => i.state === 'connected' && !isVirtualThroughPort(i.name || '')
+  );
 }
 
 export function getCurrentInput() {
@@ -58,14 +64,16 @@ export function hasBidirectionalPort() {
   );
 }
 
-function isPicoDeonName(name = '') {
+export function isPicoDeonName(name = '') {
   return name.toLowerCase().includes('picodeon');
 }
 
 function findMatchingOutput(input) {
   if (!midiAccess || !input) return null;
   const targetName = (input.name || '').toLowerCase();
-  const outputs = Array.from(midiAccess.outputs.values()).filter((o) => o.state === 'connected');
+  const outputs = Array.from(midiAccess.outputs.values()).filter(
+    (o) => o.state === 'connected' && !isVirtualThroughPort(o.name || '')
+  );
   return (
     outputs.find((o) => (o.name || '').toLowerCase() === targetName) ||
     outputs.find((o) => isPicoDeonName(o.name)) ||

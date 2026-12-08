@@ -7,6 +7,7 @@ import {
   cloneEntry,
   cloneLayer,
   cloneSlot,
+  createDefaultSlot,
   entriesEqual,
   formatKeyLabel,
   isBlackMidi,
@@ -44,6 +45,8 @@ export function createRemapStudio({
   let hardwareConnected = false;
   let swapMode = false;
   let pianoAnimateTimer = null;
+  let autoSaveTimer = null;
+  let pendingFlashSave = false;
 
   const compactPhoneQuery = window.matchMedia('(max-height: 540px), (max-width: 760px)');
 
@@ -66,8 +69,7 @@ export function createRemapStudio({
     btnSwap: rootEl.querySelector('#btnRemapSwap'),
     btnUndo: rootEl.querySelector('#btnRemapUndo'),
     btnRevert: rootEl.querySelector('#btnRemapRevert'),
-    btnSaveDevice: rootEl.querySelector('#btnRemapSaveDevice'),
-    dirtyBadge: rootEl.querySelector('#remapDirtyBadge'),
+    btnResetSlot: rootEl.querySelector('#btnRemapResetSlot'),
     keyboardContainer: rootEl.querySelector('#remapKeyboard'),
     dock: rootEl.querySelector('.remap-dock'),
     idleHint: rootEl.querySelector('#remapIdleHint'),
@@ -112,26 +114,43 @@ export function createRemapStudio({
     return dirty;
   }
 
-  function totalDirtyCount() {
-    let count = 0;
-    for (let s = 0; s < slots.length; s++) {
-      if (!flashSnapshot[s]) continue;
-      for (let l = 0; l < 2; l++) {
-        for (let i = 0; i < MATRIX_KEYS; i++) {
-          if (!entriesEqual(slots[s].layers[l][i], flashSnapshot[s].layers[l][i])) count++;
-        }
+  function slotDiffersFrom(slotIdx, refSlot) {
+    const live = slots[slotIdx];
+    if (!live || !refSlot) return false;
+    for (let l = 0; l < 2; l++) {
+      for (let i = 0; i < MATRIX_KEYS; i++) {
+        if (!entriesEqual(live.layers[l][i], refSlot.layers[l][i])) return true;
       }
     }
-    return count;
+    return false;
   }
 
-  function pushUndo(label = 'edit') {
-    undoStack.push({
-      slot: activeSlot,
-      layer: activeLayer,
-      entries: cloneLayer(slots[activeSlot].layers[activeLayer]),
+  function slotDiffersFromFactory(slotIdx) {
+    return slotDiffersFrom(slotIdx, createDefaultSlot(slotIdx));
+  }
+
+  function captureSnapshot(slot, layer, fullSlot, label) {
+    if (fullSlot) {
+      return {
+        slot,
+        fullSlot: true,
+        layers: [
+          cloneLayer(slots[slot].layers[0]),
+          cloneLayer(slots[slot].layers[1])
+        ],
+        label
+      };
+    }
+    return {
+      slot,
+      layer,
+      entries: cloneLayer(slots[slot].layers[layer]),
       label
-    });
+    };
+  }
+
+  function pushUndo(label = 'edit', fullSlot = false) {
+    undoStack.push(captureSnapshot(activeSlot, activeLayer, fullSlot, label));
     if (undoStack.length > 50) undoStack.shift();
     redoStack.length = 0;
     updateToolbarState();
@@ -140,19 +159,49 @@ export function createRemapStudio({
   function applyUndoRedo(fromStack, toStack) {
     if (fromStack.length === 0) return;
     const snap = fromStack.pop();
-    toStack.push({
-      slot: snap.slot,
-      layer: snap.layer,
-      entries: cloneLayer(slots[snap.slot].layers[snap.layer]),
-      label: snap.label
-    });
-    slots[snap.slot].layers[snap.layer] = cloneLayer(snap.entries);
-    activeSlot = snap.slot;
-    activeLayer = snap.layer;
-    swapMode = false;
-    syncLayerToDevice(snap.slot, snap.layer);
+    toStack.push(captureSnapshot(snap.slot, snap.layer, snap.fullSlot, snap.label));
+    if (snap.fullSlot) {
+      slots[snap.slot].layers[0] = cloneLayer(snap.layers[0]);
+      slots[snap.slot].layers[1] = cloneLayer(snap.layers[1]);
+      activeSlot = snap.slot;
+      swapMode = false;
+      syncLayerToDevice(snap.slot, 0);
+      syncLayerToDevice(snap.slot, 1);
+    } else {
+      slots[snap.slot].layers[snap.layer] = cloneLayer(snap.entries);
+      activeSlot = snap.slot;
+      activeLayer = snap.layer;
+      swapMode = false;
+      syncLayerToDevice(snap.slot, snap.layer);
+    }
     renderAll();
     onSlotsChanged?.(slots, activeSlot);
+  }
+
+  async function flushAutoSave() {
+    if (autoSaveTimer) {
+      clearTimeout(autoSaveTimer);
+      autoSaveTimer = null;
+    }
+    if (!pendingFlashSave || !hardwareConnected || !midiClient.hasBidirectionalPort()) {
+      pendingFlashSave = false;
+      return;
+    }
+    pendingFlashSave = false;
+    try {
+      await midiClient.sendStatusCommand(CMD.SAVE_CONFIG, new Uint8Array(0), 3000);
+    } catch (err) {
+      onStatus?.(`Auto-save failed: ${err.message}`, true);
+    }
+  }
+
+  function scheduleAutoSave() {
+    if (!hardwareConnected || !midiClient.hasBidirectionalPort()) return;
+    pendingFlashSave = true;
+    if (autoSaveTimer) clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(() => {
+      flushAutoSave();
+    }, 800);
   }
 
   async function syncKeyToDevice(slot, layer, keyIdx, entry) {
@@ -162,6 +211,7 @@ export function createRemapStudio({
         CMD.SET_KEY,
         new Uint8Array([slot, layer, keyIdx, entry.type, entry.param1, entry.param2])
       );
+      scheduleAutoSave();
     } catch (err) {
       onStatus?.(err.message, true);
     }
@@ -175,6 +225,7 @@ export function createRemapStudio({
         encodeLayerPayload(slot, layer, slots[slot].layers[layer]),
         2500
       );
+      scheduleAutoSave();
     } catch (err) {
       onStatus?.(err.message, true);
     }
@@ -228,7 +279,7 @@ export function createRemapStudio({
     els.slotTabs.innerHTML = '';
     if (els.slotSelect) els.slotSelect.innerHTML = '';
     for (let s = 0; s < slots.length; s++) {
-      const slotName = slots[s]?.name || `Slot ${s + 1}`;
+      const slotName = slots[s]?.name || `Layout ${s + 1}`;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `slot-tab${s === activeSlot ? ' active' : ''}`;
@@ -260,7 +311,6 @@ export function createRemapStudio({
     const hasSelection = selectedIdx >= 0 && selectedIdx < MATRIX_KEYS;
     if (!hasSelection) swapMode = false;
     els.btnSwap.disabled = !hasSelection;
-    els.btnSwap.classList.toggle('primary', swapMode);
     els.btnSwap.classList.toggle('active', swapMode);
   }
 
@@ -310,16 +360,12 @@ export function createRemapStudio({
   }
 
   function updateToolbarState() {
-    const dirtyTotal = totalDirtyCount();
     els.btnUndo.disabled = undoStack.length === 0;
-    els.btnRevert.disabled = !hardwareConnected || dirtyTotal === 0;
-    els.btnSaveDevice.disabled = !hardwareConnected;
-    if (dirtyTotal > 0) {
-      els.dirtyBadge.textContent = `${dirtyTotal} unsaved`;
-      els.dirtyBadge.classList.add('visible');
-    } else {
-      els.dirtyBadge.textContent = hardwareConnected ? 'Synced' : 'Offline';
-      els.dirtyBadge.classList.remove('visible');
+    if (els.btnRevert) {
+      els.btnRevert.disabled = !slotDiffersFrom(activeSlot, flashSnapshot[activeSlot]);
+    }
+    if (els.btnResetSlot) {
+      els.btnResetSlot.disabled = !slotDiffersFromFactory(activeSlot);
     }
   }
 
@@ -470,27 +516,30 @@ export function createRemapStudio({
   function renderActionTiles() {
     const slotCount = slots.length || NUM_SLOTS;
     const tiles = [
-      { label: 'OCT −', entry: { type: ACT.OCTAVE_DOWN, param1: 0, param2: 0 } },
-      { label: 'OCT +', entry: { type: ACT.OCTAVE_UP, param1: 0, param2: 0 } },
-      { label: 'TR −', entry: { type: ACT.TRANSPOSE_DOWN, param1: 0, param2: 0 } },
-      { label: 'TR +', entry: { type: ACT.TRANSPOSE_UP, param1: 0, param2: 0 } },
-      { label: 'TR 0', entry: { type: ACT.TRANSPOSE_RESET, param1: 0, param2: 0 } },
-      { label: 'Fn Hold', entry: { type: ACT.FN, param1: 0, param2: 0 } },
+      { label: 'OCT−', title: 'Octave Down', entry: { type: ACT.OCTAVE_DOWN, param1: 0, param2: 0 } },
+      { label: 'OCT+', title: 'Octave Up', entry: { type: ACT.OCTAVE_UP, param1: 0, param2: 0 } },
+      { label: 'TR−', title: 'Transpose Down', entry: { type: ACT.TRANSPOSE_DOWN, param1: 0, param2: 0 } },
+      { label: 'TR+', title: 'Transpose Up', entry: { type: ACT.TRANSPOSE_UP, param1: 0, param2: 0 } },
+      { label: 'TR0', title: 'Transpose Reset', entry: { type: ACT.TRANSPOSE_RESET, param1: 0, param2: 0 } },
+      { label: 'Fn', title: 'Fn Layer Hold', entry: { type: ACT.FN, param1: 0, param2: 0 }, cls: 'fn-key' },
       ...Array.from({ length: slotCount }, (_, s) => ({
-        label: `Slot ${s + 1}`,
-        entry: { type: ACT.SLOT_SET, param1: s, param2: 0 }
+        label: `S${s + 1}`,
+        title: `Select Layout ${s + 1}`,
+        entry: { type: ACT.SLOT_SET, param1: s, param2: 0 },
+        cls: 'slot-key'
       })),
-      { label: 'Next Slot', entry: { type: ACT.SLOT_NEXT, param1: 0, param2: 0 } },
-      { label: 'Bootloader', entry: { type: ACT.BOOTLOADER, param1: 0, param2: 0 }, cls: 'danger' },
-      { label: 'Empty', entry: { type: ACT.NONE, param1: 0, param2: 0 }, cls: 'muted' }
+      { label: 'Next', title: 'Next Layout', entry: { type: ACT.SLOT_NEXT, param1: 0, param2: 0 }, cls: 'slot-key' },
+      { label: 'BOOT', title: 'Reboot to Bootloader', entry: { type: ACT.BOOTLOADER, param1: 0, param2: 0 }, cls: 'danger-key' },
+      { label: 'Empty', title: 'Clear Key (None)', entry: { type: ACT.NONE, param1: 0, param2: 0 }, cls: 'empty-key' }
     ];
 
     els.actionTiles.innerHTML = '';
     for (const t of tiles) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `action-tile${t.cls ? ` ${t.cls}` : ''}`;
+      btn.className = `round-action-btn${t.cls ? ` ${t.cls}` : ''}`;
       btn.textContent = t.label;
+      btn.title = t.title;
       btn.addEventListener('click', () => assignSelectedKey(t.entry, { allowAdvance: false }));
       els.actionTiles.appendChild(btn);
     }
@@ -512,31 +561,35 @@ export function createRemapStudio({
     onActiveSlotChanged?.(slotIdx);
   }
 
-  async function saveAllToDevice() {
-    if (!hardwareConnected || !midiClient.hasBidirectionalPort()) return;
-    try {
-      els.btnSaveDevice.disabled = true;
-      await midiClient.sendStatusCommand(CMD.SAVE_CONFIG, new Uint8Array(0), 3000);
-      flashSnapshot = slots.map(cloneSlot);
-      renderKeyboardState();
-      updateToolbarState();
-      onStatus?.('Keymaps saved to PicoDeon Flash!');
-    } catch (err) {
-      onStatus?.(`Save failed: ${err.message}`, true);
-    } finally {
-      updateToolbarState();
-    }
+  function revertActiveSlot() {
+    const refSlot = flashSnapshot[activeSlot];
+    if (!refSlot || !slotDiffersFrom(activeSlot, refSlot)) return;
+    pushUndo('revert', true);
+    slots[activeSlot] = cloneSlot(refSlot);
+    swapMode = false;
+    syncLayerToDevice(activeSlot, 0);
+    syncLayerToDevice(activeSlot, 1);
+    renderAll();
+    onSlotsChanged?.(slots, activeSlot);
+    onStatus?.(`Reverted ${slots[activeSlot]?.name || `Layout ${activeSlot + 1}`} to session start`);
   }
 
-  async function reloadFromDevice() {
-    if (!hardwareConnected || !midiClient.hasBidirectionalPort()) return;
-    try {
-      await midiClient.sendStatusCommand(CMD.RELOAD_CONFIG, new Uint8Array(0), 2000);
-      onStatus?.('Reloaded keymaps from PicoDeon Flash');
-      onActiveSlotChanged?.(activeSlot, { forceReload: true });
-    } catch (err) {
-      onStatus?.(`Reload failed: ${err.message}`, true);
-    }
+  function resetActiveSlotToDefault() {
+    if (!slotDiffersFromFactory(activeSlot)) return;
+    const slotName = slots[activeSlot]?.name || `Layout ${activeSlot + 1}`;
+    if (!confirm(`Reset "${slotName}" to its factory default?`)) return;
+    pushUndo('reset-factory', true);
+    const def = createDefaultSlot(activeSlot);
+    slots[activeSlot] = {
+      name: slots[activeSlot]?.name || def.name,
+      layers: def.layers
+    };
+    swapMode = false;
+    syncLayerToDevice(activeSlot, 0);
+    syncLayerToDevice(activeSlot, 1);
+    renderAll();
+    onSlotsChanged?.(slots, activeSlot);
+    onStatus?.(`Reset ${slotName} to factory default`);
   }
 
   function clearActiveMusicalKeys() {
@@ -554,7 +607,7 @@ export function createRemapStudio({
     renderKeyboardState();
     updateToolbarState();
     onSlotsChanged?.(slots, activeSlot);
-    onStatus?.(`Cleared Slot ${activeSlot + 1} (${activeLayer ? 'Fn' : 'Base'})`);
+    onStatus?.(`Cleared Layout ${activeSlot + 1} (${activeLayer ? 'Fn' : 'Base'})`);
   }
 
   function renderAll() {
@@ -683,8 +736,9 @@ export function createRemapStudio({
     els.btnClearSlot.addEventListener('click', clearActiveMusicalKeys);
 
     els.btnUndo.addEventListener('click', () => applyUndoRedo(undoStack, redoStack));
-    els.btnRevert.addEventListener('click', reloadFromDevice);
-    els.btnSaveDevice.addEventListener('click', saveAllToDevice);
+    els.btnRevert?.addEventListener('click', revertActiveSlot);
+    els.btnResetSlot?.addEventListener('click', resetActiveSlotToDefault);
+    window.addEventListener('pagehide', () => { flushAutoSave(); });
 
     els.btnPianoOctDown.addEventListener('click', () => {
       if (pianoBaseOctave > PIANO_OCTAVE_MIN) {
@@ -723,6 +777,13 @@ export function createRemapStudio({
     flashSnapshot = (nextFlash || nextSlots).map(cloneSlot);
     activeSlot = slots.length ? Math.max(0, Math.min(slots.length - 1, nextActive ?? 0)) : 0;
     hardwareConnected = Boolean(connected);
+    if (!hardwareConnected) {
+      if (autoSaveTimer) {
+        clearTimeout(autoSaveTimer);
+        autoSaveTimer = null;
+      }
+      pendingFlashSave = false;
+    }
     undoStack.length = 0;
     redoStack.length = 0;
     kbd.build(currentLayerEntries(), { includeOctave: true, solfege });

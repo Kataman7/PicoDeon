@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="description" content="PicoDeon Player is a browser-based keyboard instrument, key remapping studio, and firmware updater by Picokeebs.">
-  <meta name="keywords" content="PicoDeon, virtual keyboard, MIDI accordion, key remapper, firmware updater, Picokeebs">
-  <meta name="author" content="Picokeebs">
+  <meta name="description" content="PicoDeon by PicoKeebs — browser MIDI accordion player, C-System / B-System / Isomorphic key remapper, and 1-click RP2040 firmware updater.">
+  <meta name="keywords" content="PicoDeon, PicoKeebs, MIDI accordion, button accordion, C-System, B-System, Isomorphic, Chromatic, browser synth, key remapper, RP2040 firmware">
+  <meta name="author" content="PicoKeebs">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
   <meta name="theme-color" content="#f0f0f3">
-  <meta name="application-name" content="PicoDeon Player">
+  <meta name="application-name" content="PicoDeon">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -16,14 +16,58 @@
   <link rel="canonical" href="https://picodeon.fr/">
 
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="PicoDeon Player">
-  <meta property="og:title" content="PicoDeon Player">
-  <meta property="og:description" content="Play PicoDeon in your browser, customize layouts, and update firmware in one click.">
+  <meta property="og:site_name" content="PicoDeon">
+  <meta property="og:title" content="PicoDeon — MIDI Accordion Player, Remapper & Firmware">
+  <meta property="og:description" content="Play PicoDeon in your browser, customize C-System, B-System, Isomorphic & custom layouts, and update RP2040 firmware in one click.">
   <meta property="og:url" content="https://picodeon.fr/">
-  <meta property="og:image" content="https://picodeon.fr/icon.png">
+  <meta property="og:image" content="https://picodeon.fr/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="PicoDeon MIDI button accordion web player and remapper by PicoKeebs">
   <meta property="og:locale" content="en_US">
 
-  <title>PicoDeon Player</title>
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="PicoDeon — MIDI Accordion Player, Remapper & Firmware">
+  <meta name="twitter:description" content="Play PicoDeon in your browser, remap layouts, and update firmware in one click — by PicoKeebs.">
+  <meta name="twitter:image" content="https://picodeon.fr/og-card.png">
+
+  <title>PicoDeon — MIDI Accordion Player, Remapper &amp; Firmware | PicoKeebs</title>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "name": "PicoDeon",
+        "alternateName": "PicoDeon Player",
+        "url": "https://picodeon.fr/",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Any (Web Browser)",
+        "browserRequirements": "Requires Chrome, Edge, Brave, or Opera for Web MIDI",
+        "image": "https://picodeon.fr/og-card.png",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "EUR"
+        },
+        "creator": {
+          "@id": "https://www.picokeebs.fr/#organization"
+        },
+        "codeRepository": "https://github.com/Kataman7/PicoDeon"
+      },
+      {
+        "@type": "Organization",
+        "@id": "https://www.picokeebs.fr/#organization",
+        "name": "PicoKeebs",
+        "url": "https://www.picokeebs.fr/",
+        "sameAs": [
+          "https://www.picokeebs.fr/picodeon.php",
+          "https://github.com/Kataman7/PicoDeon"
+        ]
+      }
+    ]
+  }
+  </script>
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/player.css">
   <link rel="stylesheet" href="css/remap.css">
@@ -53,7 +97,11 @@
       <div class="nav-row">
         <div class="header-left">
           <span class="header-brand">PicoDeon</span>
-          <select id="midiInput" class="header-midi-select" title="MIDI Input"><option value="">— MIDI Input —</option></select>
+          <div id="headerConnBadge" class="header-conn-badge">
+            <span class="conn-dot"></span>
+            <span id="headerConnText">Offline</span>
+          </div>
+          <select id="midiInput" class="header-midi-select hidden" title="MIDI Input"><option value="">— MIDI Input —</option></select>
         </div>
         <nav class="nav-tabs" aria-label="Workspace views">
           <button type="button" class="nav-tab active" data-view-tab="play">Play</button>
@@ -64,6 +112,9 @@
           </button>
         </nav>
         <div class="header-right">
+          <a class="header-credit" href="https://www.picokeebs.fr/" target="_blank" rel="noopener">
+            <span class="credit-prefix">by</span> PicoKeebs
+          </a>
           <button type="button" id="btnFullscreen" class="header-icon-btn hidden" title="Toggle Fullscreen" aria-label="Toggle Fullscreen">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="15 3 21 3 21 9"></polyline>
@@ -72,10 +123,6 @@
               <line x1="3" y1="21" x2="10" y2="14"></line>
             </svg>
           </button>
-          <div id="headerConnBadge" class="header-conn-badge">
-            <span class="conn-dot"></span>
-            <span id="headerConnText">Offline</span>
-          </div>
         </div>
       </div>
     </header>
@@ -96,7 +143,7 @@
         </div>
 
         <div class="control-group">
-          <select id="playSlotSelect" title="Active PicoDeon Layout Slot"></select>
+          <select id="playSlotSelect" title="Active PicoDeon Layout"></select>
         </div>
 
         <span class="control-divider" aria-hidden="true"></span>
@@ -171,7 +218,7 @@
       <div class="remap-topbar">
         <div class="remap-slots-group">
           <div id="remapSlotTabs" class="slot-tabs"></div>
-          <select id="remapSlotSelect" class="mobile-slot-select" title="Active Layout Slot"></select>
+          <select id="remapSlotSelect" class="mobile-slot-select" title="Active Layout"></select>
           <div class="layer-switch">
             <button type="button" class="layer-btn active" data-remap-layer="0">Base</button>
             <button type="button" class="layer-btn" data-remap-layer="1">Fn Layer</button>
@@ -180,11 +227,10 @@
         </div>
 
         <div class="remap-save-group">
-          <button type="button" id="btnRemapSwap" class="btn-ui" title="Tap another key to swap" disabled>Swap</button>
+          <button type="button" id="btnRemapSwap" class="btn-link" title="Tap another key to swap" disabled>Swap</button>
           <button type="button" id="btnRemapUndo" class="btn-link" title="Ctrl+Z">Undo</button>
-          <button type="button" id="btnRemapRevert" class="btn-link">Revert</button>
-          <span id="remapDirtyBadge" class="dirty-badge">Synced</span>
-          <button type="button" id="btnRemapSaveDevice" class="btn-ui accent">Save to PicoDeon</button>
+          <button type="button" id="btnRemapRevert" class="btn-link" title="Revert unsaved changes from this session">Revert</button>
+          <button type="button" id="btnRemapResetSlot" class="btn-link danger" title="Reset this layout to its factory default">Reset</button>
         </div>
       </div>
 
@@ -233,7 +279,7 @@
                 <option value="66">66 Sostenuto</option>
               </select>
               <input type="number" id="remapCcValue" class="cc-val-input" min="0" max="127" value="127">
-              <button type="button" id="btnRemapAssignCc" class="btn-ui">Assign CC</button>
+              <button type="button" id="btnRemapAssignCc" class="round-action-btn cc-key" title="Assign MIDI CC to selected key">CC</button>
             </div>
           </div>
 
@@ -246,14 +292,14 @@
                 <option value="1">+1 st (Chromatic)</option>
                 <option value="4">+4 st (Major 3rd)</option>
               </select>
-              <button type="button" id="btnRemapFillRow" class="btn-ui">Fill Row</button>
+              <button type="button" id="btnRemapFillRow" class="round-action-btn" title="Fill this row with the chosen interval">Fill</button>
               <span>Whole layer:</span>
-              <button type="button" id="btnRemapTrDown" class="btn-ui">−1 st</button>
-              <button type="button" id="btnRemapTrUp" class="btn-ui">+1 st</button>
-              <button type="button" id="btnRemapOctDown" class="btn-ui">−1 Oct</button>
-              <button type="button" id="btnRemapOctUp" class="btn-ui">+1 Oct</button>
-              <button type="button" id="btnRemapMirror" class="btn-ui" title="Mirror left-right for left-handed layout">Mirror L/R</button>
-              <button type="button" id="btnRemapClearSlot" class="btn-ui danger" title="Clear all musical keys on this layer">Clear Layer</button>
+              <button type="button" id="btnRemapTrDown" class="round-action-btn" title="Transpose layer down 1 semitone">−1 st</button>
+              <button type="button" id="btnRemapTrUp" class="round-action-btn" title="Transpose layer up 1 semitone">+1 st</button>
+              <button type="button" id="btnRemapOctDown" class="round-action-btn" title="Transpose layer down 1 octave">−1 Oct</button>
+              <button type="button" id="btnRemapOctUp" class="round-action-btn" title="Transpose layer up 1 octave">+1 Oct</button>
+              <button type="button" id="btnRemapMirror" class="round-action-btn" title="Mirror left-right for left-handed layout">Mirror</button>
+              <button type="button" id="btnRemapClearSlot" class="round-action-btn danger-key" title="Clear all musical keys on this layer">Clear</button>
             </div>
           </div>
         </div>
@@ -279,12 +325,13 @@
             <span id="devProtoVersion" class="dev-value">—</span>
             <span class="dev-label">Board ID</span>
             <span id="devBoardUid" class="dev-value">—</span>
+            <span class="dev-label">Source</span>
+            <span class="dev-value"><a class="dev-ext-link" href="https://github.com/Kataman7/PicoDeon" target="_blank" rel="noopener">GitHub &#x2197;</a></span>
           </div>
           <div class="dev-actions">
             <button type="button" id="btnDevBootsel" class="btn-ui">Reboot to BOOTSEL (UF2)</button>
           </div>
           <p id="iosMidiNotice" class="ios-midi-notice hidden">Web MIDI is unavailable in this browser (e.g. Safari on iOS). USB connection and firmware updates require Chrome or Edge on desktop or Android.</p>
-          <p class="recovery-steps">First-time migration from QMK: hold top-left key <code>[0,0]</code> while plugging USB and drag <code>picodeon-factory-v*.uf2</code> (from <a href="https://github.com/Kataman7/PicoDeon/releases/latest" target="_blank" rel="noopener">GitHub Releases</a>) onto <code>RPI-RP2</code>.</p>
         </div>
 
         <div class="dev-card" data-dev-card="1">
@@ -309,14 +356,36 @@
           <details class="ota-advanced">
             <summary>Advanced — Flash a custom firmware file (.bin)</summary>
             <div class="ota-advanced-body">
-              <p class="ota-advanced-desc">For developers or custom builds: manually upload a local <code>picodeon-app-*.bin</code> file instead of using the official release above.</p>
               <div id="otaDropZone" class="ota-dropzone">
                 Drop <strong>picodeon-app-*.bin</strong> here or click to browse
               </div>
               <input type="file" id="otaFileInput" accept=".bin" class="hidden">
-              <div id="otaLocalInfo" class="ota-file-info"></div>
-              <div class="dev-actions">
+              <div class="ota-local-row">
                 <button type="button" id="btnOtaFlashLocal" class="btn-ui primary" disabled>Flash Custom .bin</button>
+                <span id="otaLocalInfo" class="ota-file-info"></span>
+              </div>
+            </div>
+          </details>
+
+          <details class="ota-advanced recovery-details">
+            <summary>First-time setup / QMK recovery</summary>
+            <div class="ota-advanced-body recovery-body">
+              <div class="boot-diagram" aria-hidden="true">
+                <div class="boot-kbd">
+                  <div class="boot-ctrl-col">
+                    <span class="boot-key boot-key-top">
+                      <span class="boot-lbl-oct">OCT&minus;</span>
+                      <span class="boot-lbl-boot">BOOT</span>
+                    </span>
+                    <span class="boot-key boot-key-mid">OCT+</span>
+                    <span class="boot-key boot-key-fn">Fn</span>
+                  </div>
+                  <div id="bootMusicGrid" class="boot-music-grid"></div>
+                </div>
+              </div>
+              <div class="recovery-copy">
+                <p class="ota-advanced-desc"><strong>First time from QMK / recovery:</strong> hold <strong>Fn</strong> (bottom-left) so <strong>OCT&minus;</strong> becomes <strong>BOOT</strong>, then press <strong>BOOT</strong> to open <code>RPI-RP2</code> (or hold <strong>OCT&minus;</strong> while plugging USB).</p>
+                <p class="ota-advanced-desc">Drag <code>picodeon-factory-v*.uf2</code> from <a href="https://github.com/Kataman7/PicoDeon/releases/latest" target="_blank" rel="noopener">GitHub Releases</a> onto <code>RPI-RP2</code> — after that, official &amp; custom <code>.bin</code> updates work directly above.</p>
               </div>
             </div>
           </details>

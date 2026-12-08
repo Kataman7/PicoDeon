@@ -1,4 +1,10 @@
 import {
+  MATRIX_COLS,
+  MATRIX_ROWS,
+  createCSystemTemplate,
+  isBlackMidi
+} from './notes.js';
+import {
   CMD,
   DEFAULT_SETTINGS,
   STATUS_MESSAGES,
@@ -71,8 +77,28 @@ export function createDeviceUpdater({
     btnFactoryReset: rootEl.querySelector('#btnCfgFactoryReset'),
     mobileTabs: rootEl.querySelectorAll('[data-dev-tab]'),
     mobileCards: rootEl.querySelectorAll('[data-dev-card]'),
-    iosMidiNotice: rootEl.querySelector('#iosMidiNotice')
+    iosMidiNotice: rootEl.querySelector('#iosMidiNotice'),
+    bootMusicGrid: rootEl.querySelector('#bootMusicGrid')
   };
+
+  function renderBootDiagramKeys() {
+    if (!els.bootMusicGrid) return;
+    const base = createCSystemTemplate().layers[0];
+    const frag = document.createDocumentFragment();
+    for (let r = 0; r < MATRIX_ROWS; r++) {
+      const rowEl = document.createElement('div');
+      rowEl.className = 'boot-music-row';
+      const startCol = (r === 0 || r === 2 || r === 4) ? 1 : 0;
+      for (let c = startCol; c < MATRIX_COLS; c++) {
+        const entry = base[r * MATRIX_COLS + c];
+        const keyEl = document.createElement('span');
+        keyEl.className = isBlackMidi(entry.param1) ? 'boot-mk blk' : 'boot-mk';
+        rowEl.appendChild(keyEl);
+      }
+      frag.appendChild(rowEl);
+    }
+    els.bootMusicGrid.replaceChildren(frag);
+  }
 
   function renderDeviceInfo() {
     if (!deviceInfo) {
@@ -407,7 +433,7 @@ export function createDeviceUpdater({
     });
 
     els.btnFactoryReset.addEventListener('click', async () => {
-      if (!confirm('Reset all slots and hardware settings on PicoDeon to factory defaults?')) return;
+      if (!confirm('Reset all layouts and hardware settings on PicoDeon to factory defaults?')) return;
       try {
         await midiClient.sendStatusCommand(CMD.FACTORY_RESET, new Uint8Array(0), 3000);
         onStatus?.('PicoDeon restored to factory defaults');
@@ -450,6 +476,7 @@ export function createDeviceUpdater({
   }
 
   wireEvents();
+  renderBootDiagramKeys();
   renderDeviceInfo();
   renderSettings();
 

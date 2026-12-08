@@ -177,7 +177,7 @@ test('Client-side SLOT_NAMES and getSlotName provide fixed 7-slot labels', () =>
   for (let i = 0; i < 7; i++) {
     assert.equal(getSlotName(i), SLOT_NAMES[i]);
   }
-  assert.equal(getSlotName(9), 'Slot 10');
+  assert.equal(getSlotName(9), 'Layout 10');
 });
 
 test('ACTION_META covers all ACT values and formatKeyLabel renders every default slot cleanly', () => {

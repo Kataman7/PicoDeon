@@ -14,7 +14,7 @@ export const SLOT_NAMES = [
 ];
 
 export function getSlotName(slotIdx) {
-  return SLOT_NAMES[slotIdx] || `Slot ${slotIdx + 1}`;
+  return SLOT_NAMES[slotIdx] || `Layout ${slotIdx + 1}`;
 }
 
 export const ACT = {
@@ -41,8 +41,8 @@ export const ACTION_META = {
   [ACT.TRANSPOSE_UP]: { short: 'TR+', label: 'Transpose Up' },
   [ACT.TRANSPOSE_RESET]: { short: 'TR0', label: 'Transpose Reset' },
   [ACT.FN]: { short: 'Fn', label: 'Fn Hold' },
-  [ACT.SLOT_SET]: { short: 'Slot', label: 'Select Slot' },
-  [ACT.SLOT_NEXT]: { short: 'Next', label: 'Next Slot' },
+  [ACT.SLOT_SET]: { short: 'Layout', label: 'Select Layout' },
+  [ACT.SLOT_NEXT]: { short: 'Next', label: 'Next Layout' },
   [ACT.MIDI_CC]: { short: 'CC', label: 'MIDI CC' },
   [ACT.BOOTLOADER]: { short: 'BOOT', label: 'Bootloader' }
 };
@@ -324,16 +324,23 @@ export function createCustomEmptyTemplate(name = 'Custom') {
   return { name, layers: [base, fn] };
 }
 
+export function createDefaultSlot(slotIdx) {
+  switch (slotIdx) {
+    case 0:
+      return createCSystemTemplate();
+    case 1:
+      return createBSystemTemplate();
+    case 2:
+      return createIsomorphicTemplate();
+    case 3:
+      return createChromaticTemplate();
+    default:
+      return createCustomEmptyTemplate(getSlotName(slotIdx));
+  }
+}
+
 export function createDefaultSlots() {
-  return [
-    createCSystemTemplate(),
-    createBSystemTemplate(),
-    createIsomorphicTemplate(),
-    createChromaticTemplate(),
-    createCustomEmptyTemplate(getSlotName(4)),
-    createCustomEmptyTemplate(getSlotName(5)),
-    createCustomEmptyTemplate(getSlotName(6))
-  ];
+  return Array.from({ length: NUM_SLOTS }, (_, idx) => createDefaultSlot(idx));
 }
 
 export function transposeLayer(layer, semitones) {
