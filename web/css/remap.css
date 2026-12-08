@@ -657,17 +657,20 @@
 
   .remap-dock.has-selection {
     position: fixed;
-    left: max(0.5rem, env(safe-area-inset-left));
-    right: max(0.5rem, env(safe-area-inset-right));
-    bottom: max(0.35rem, env(safe-area-inset-bottom));
-    height: clamp(162px, 46vh, 215px);
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
     max-width: none;
+    margin: 0;
+    height: clamp(162px, 46vh, 215px);
     z-index: 35;
     background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 14px;
+    border: none;
+    border-top: 1px solid var(--border);
+    border-radius: 16px 16px 0 0;
     box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.14);
-    padding: 0.4rem 0.75rem 0.45rem;
+    padding: 0.45rem max(0.85rem, env(safe-area-inset-right)) max(0.45rem, env(safe-area-inset-bottom)) max(0.85rem, env(safe-area-inset-left));
   }
 
   .mobile-dock-close {

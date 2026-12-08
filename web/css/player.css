@@ -202,15 +202,22 @@ body.playing .app-header {
 
 .header-icon-btn {
   display: none;
+  align-items: center;
+  justify-content: center;
   appearance: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
   border: 1px solid var(--border);
   background: var(--card);
   color: var(--text);
   border-radius: 7px;
-  padding: 0.16rem 0.45rem;
-  font-size: 0.95rem;
-  line-height: 1.2;
   cursor: pointer;
+  flex-shrink: 0;
+}
+
+.header-icon-btn svg {
+  display: block;
 }
 
 .header-icon-btn:hover {
@@ -782,17 +789,28 @@ body.playing .play-controls-bar {
     align-items: center;
     gap: 0.55rem 0.9rem;
     position: fixed;
-    left: max(0.75rem, env(safe-area-inset-left));
-    right: max(0.75rem, env(safe-area-inset-right));
-    bottom: max(0.5rem, env(safe-area-inset-bottom));
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    box-sizing: border-box;
     max-height: calc(100dvh - 1rem);
+    overflow-x: hidden;
     overflow-y: auto;
     z-index: 45;
     background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
-    padding: 0.75rem 1rem;
+    border: none;
+    border-top: 1px solid var(--border);
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.14);
+    padding: 0.8rem max(1rem, env(safe-area-inset-right)) max(0.8rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  }
+
+  .play-controls-bar.mobile-open .control-group,
+  .play-controls-bar.mobile-open .size-row {
+    max-width: 100%;
   }
 
   .play-controls-bar.mobile-open .control-divider {
