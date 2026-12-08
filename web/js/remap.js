@@ -8,6 +8,7 @@ import {
   cloneLayer,
   cloneSlot,
   entriesEqual,
+  formatKeyLabel,
   isBlackMidi,
   midiToFullName,
   mirrorLayer,
@@ -20,7 +21,7 @@ import {
 import { createKeyboardView } from './keyboard.js';
 
 const PIANO_OCTAVE_MIN = 0;
-const PIANO_OCTAVE_MAX = 7;
+const PIANO_OCTAVE_MAX = 6;
 
 export function createRemapStudio({
   rootEl,
@@ -57,6 +58,7 @@ export function createRemapStudio({
     editorArea: rootEl.querySelector('#remapEditorArea'),
     dockTabs: rootEl.querySelectorAll('[data-dock-tab]'),
     dockPanels: rootEl.querySelectorAll('[data-dock-panel]'),
+    selectedBadge: rootEl.querySelector('#remapSelectedBadge'),
     autoAdvanceToggle: rootEl.querySelector('#remapAutoAdvance'),
     pianoKeys: rootEl.querySelector('#remapPianoKeys'),
     pianoOctLabel: rootEl.querySelector('#remapPianoOctLabel'),
@@ -225,8 +227,21 @@ export function createRemapStudio({
 
   function renderGuidedPromptAndDock() {
     const hasSelection = selectedIdx >= 0 && selectedIdx < MATRIX_KEYS;
+    const wasHidden = els.editorArea.classList.contains('hidden');
     els.idleHint.classList.toggle('hidden', hasSelection);
     els.editorArea.classList.toggle('hidden', !hasSelection);
+    if (els.selectedBadge) {
+      if (!hasSelection) {
+        els.selectedBadge.textContent = '';
+      } else {
+        const row = Math.floor(selectedIdx / MATRIX_COLS) + 1;
+        const col = (selectedIdx % MATRIX_COLS) + 1;
+        const entry = currentLayerEntries()[selectedIdx];
+        const label = formatKeyLabel(entry, { solfege, includeOctave: true }) || 'Empty';
+        els.selectedBadge.textContent = `Row ${row} · Col ${col} — ${label}`;
+      }
+    }
+    return hasSelection && wasHidden;
   }
 
   function renderDockTabs() {
@@ -243,7 +258,12 @@ export function createRemapStudio({
     kbd.setNotation({ solfege, includeOctave: true });
     kbd.setSelected(selectedIdx);
     kbd.setDirtySet(computeDirtySet());
-    renderGuidedPromptAndDock();
+    const justOpened = renderGuidedPromptAndDock();
+    if (justOpened && activeDockTab === 'note') {
+      renderMiniPiano({ animate: true, direction: 1 });
+    } else {
+      updateMiniPianoHighlight();
+    }
   }
 
   function updateToolbarState() {
@@ -260,10 +280,26 @@ export function createRemapStudio({
     }
   }
 
-  function renderMiniPiano() {
+  function getSelectedNoteMidi() {
+    const selectedEntry = (selectedIdx >= 0 && selectedIdx < MATRIX_KEYS)
+      ? currentLayerEntries()[selectedIdx]
+      : null;
+    return selectedEntry?.type === ACT.NOTE ? selectedEntry.param1 : -1;
+  }
+
+  function updateMiniPianoHighlight() {
+    const currentNoteMidi = getSelectedNoteMidi();
+    els.pianoKeys.querySelectorAll('.piano-key[data-midi]').forEach((btn) => {
+      btn.classList.toggle('current-note', Number(btn.dataset.midi) === currentNoteMidi);
+    });
+  }
+
+  function renderMiniPiano({ animate = false, direction = 1 } = {}) {
     const startMidi = (pianoBaseOctave + 1) * 12;
-    const count = 25;
-    els.pianoOctLabel.textContent = `C${pianoBaseOctave} – C${pianoBaseOctave + 2}`;
+    const count = 37;
+    els.pianoOctLabel.textContent = `C${pianoBaseOctave} – C${pianoBaseOctave + 3}`;
+
+    const currentNoteMidi = getSelectedNoteMidi();
 
     const whiteRow = document.createElement('div');
     whiteRow.className = 'piano-whites';
@@ -282,9 +318,11 @@ export function createRemapStudio({
       const m = startMidi + i;
       if (m > 127) break;
       const black = isBlackMidi(m);
+      const isCurrent = m === currentNoteMidi;
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `piano-key${black ? ' black' : ' white'}`;
+      btn.dataset.midi = String(m);
+      btn.className = `piano-key${black ? ' black' : ' white'}${isCurrent ? ' current-note' : ''}`;
       btn.textContent = midiToFullName(m, solfege);
       btn.title = midiToFullName(m, solfege);
       btn.addEventListener('click', () => {
@@ -293,9 +331,18 @@ export function createRemapStudio({
       });
 
       if (!black) {
+        if (animate) {
+          const step = direction >= 0 ? currentWhiteIdx : Math.max(0, whiteCount - 1 - currentWhiteIdx);
+          btn.style.animationDelay = `${step * 24}ms`;
+        }
         whiteRow.appendChild(btn);
         currentWhiteIdx++;
       } else {
+        if (animate) {
+          const anchorIdx = Math.max(0, currentWhiteIdx - 1);
+          const step = direction >= 0 ? anchorIdx : Math.max(0, whiteCount - 1 - anchorIdx);
+          btn.style.animationDelay = `${160 + step * 24}ms`;
+        }
         const leftPct = ((currentWhiteIdx - 0.32) / whiteCount) * 100;
         const widthPct = (0.64 / whiteCount) * 100;
         btn.style.left = `${leftPct}%`;
@@ -304,7 +351,12 @@ export function createRemapStudio({
       }
     }
 
+    els.pianoKeys.classList.remove('piano-animate');
     els.pianoKeys.innerHTML = '';
+    if (animate) {
+      void els.editorArea.offsetHeight;
+      els.pianoKeys.classList.add('piano-animate');
+    }
     els.pianoKeys.appendChild(whiteRow);
     els.pianoKeys.appendChild(blackRow);
   }
@@ -408,11 +460,26 @@ export function createRemapStudio({
   }
 
   function wireEvents() {
+    const remapStage = rootEl.querySelector('.remap-stage');
+    remapStage?.addEventListener('click', (e) => {
+      if (e.target.closest('.key')) return;
+      if (selectedIdx >= 0) {
+        selectedIdx = -1;
+        kbd.setSelected(-1);
+        renderGuidedPromptAndDock();
+      }
+    });
+
     kbd.setCallbacks({
       onSelect: (idx) => {
         selectedIdx = idx;
         kbd.setSelected(idx);
-        renderGuidedPromptAndDock();
+        const justOpened = renderGuidedPromptAndDock();
+        if (justOpened && activeDockTab === 'note') {
+          renderMiniPiano({ animate: true, direction: 1 });
+        } else {
+          updateMiniPianoHighlight();
+        }
         const entry = currentLayerEntries()[idx];
         if (entry?.type === ACT.NOTE) {
           audioEngine.previewNote(entry.param1, 200);
@@ -431,8 +498,12 @@ export function createRemapStudio({
 
     els.dockTabs.forEach((btn) => {
       btn.addEventListener('click', () => {
+        const prevTab = activeDockTab;
         activeDockTab = btn.dataset.dockTab;
         renderDockTabs();
+        if (prevTab !== 'note' && activeDockTab === 'note') {
+          renderMiniPiano({ animate: true, direction: 1 });
+        }
       });
     });
 
@@ -478,13 +549,13 @@ export function createRemapStudio({
     els.btnPianoOctDown.addEventListener('click', () => {
       if (pianoBaseOctave > PIANO_OCTAVE_MIN) {
         pianoBaseOctave--;
-        renderMiniPiano();
+        renderMiniPiano({ animate: true, direction: -1 });
       }
     });
     els.btnPianoOctUp.addEventListener('click', () => {
       if (pianoBaseOctave < PIANO_OCTAVE_MAX) {
         pianoBaseOctave++;
-        renderMiniPiano();
+        renderMiniPiano({ animate: true, direction: 1 });
       }
     });
 
@@ -532,7 +603,12 @@ export function createRemapStudio({
     if (evt.pressed) {
       selectedIdx = evt.keyIdx;
       kbd.setSelected(selectedIdx);
-      renderGuidedPromptAndDock();
+      const justOpened = renderGuidedPromptAndDock();
+      if (justOpened && activeDockTab === 'note') {
+        renderMiniPiano({ animate: true, direction: 1 });
+      } else {
+        updateMiniPianoHighlight();
+      }
     }
   }
 
@@ -551,12 +627,19 @@ export function createRemapStudio({
     }
   }
 
+  function replayPianoEntrance() {
+    if (selectedIdx >= 0 && selectedIdx < MATRIX_KEYS && activeDockTab === 'note') {
+      renderMiniPiano({ animate: true, direction: 1 });
+    }
+  }
+
   renderActionTiles();
   wireEvents();
 
   return {
     setData,
     setSolfege,
+    replayPianoEntrance,
     handlePhysicalMatrix,
     handleHardwareState
   };

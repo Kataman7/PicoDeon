@@ -46,6 +46,10 @@
   <div id="mainApp" class="view-container">
     <header class="app-header">
       <div class="nav-row">
+        <div class="header-left">
+          <span class="header-brand">PicoDeon</span>
+          <select id="midiInput" class="header-midi-select" title="MIDI Input"><option value="">— MIDI Input —</option></select>
+        </div>
         <nav class="nav-tabs" aria-label="Workspace views">
           <button type="button" class="nav-tab active" data-view-tab="play">Play</button>
           <button type="button" class="nav-tab" data-view-tab="remap">Remap</button>
@@ -54,6 +58,10 @@
             <span id="navUpdateDot" class="nav-dot" title="Firmware update available"></span>
           </button>
         </nav>
+        <div id="headerConnBadge" class="header-conn-badge">
+          <span class="conn-dot"></span>
+          <span id="headerConnText">Offline</span>
+        </div>
       </div>
     </header>
 
@@ -75,9 +83,36 @@
           <select id="playSlotSelect" title="Active PicoDeon Layout Slot"></select>
         </div>
 
+        <span class="control-divider" aria-hidden="true"></span>
+
         <div class="control-group">
-          <select id="midiInput"><option value="">— MIDI Input —</option></select>
+          <div class="size-row">
+            <label for="transposeSlider">Octave</label>
+            <input type="range" id="transposeSlider" min="-2" max="2" value="0" step="1">
+            <input type="text" id="transposeInput" class="size-input" value="0" maxlength="2">
+            <button type="button" id="transposeReset" class="size-reset" title="Reset">&#x21BA;</button>
+          </div>
         </div>
+
+        <div class="control-group">
+          <div class="size-row">
+            <label for="releaseSlider">Release</label>
+            <input type="range" id="releaseSlider" min="0.05" max="1" value="0.5" step="0.05">
+            <input type="text" id="releaseInput" class="size-input" value="0.5" maxlength="4">
+            <button type="button" id="releaseReset" class="size-reset" title="Reset">&#x21BA;</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="size-row">
+            <label for="reverbSlider">Reverb</label>
+            <input type="range" id="reverbSlider" min="0" max="100" value="35" step="5">
+            <input type="text" id="reverbInput" class="size-input" value="35" maxlength="3">
+            <button type="button" id="reverbReset" class="size-reset" title="Reset">&#x21BA;</button>
+          </div>
+        </div>
+
+        <span class="control-divider" aria-hidden="true"></span>
 
         <div class="control-group">
           <div class="size-row">
@@ -94,33 +129,6 @@
             <input type="range" id="gapSlider" min="0" max="200" value="100" step="10">
             <input type="text" id="gapInput" class="size-input" value="100" maxlength="3">
             <button type="button" id="gapReset" class="size-reset" title="Reset">&#x21BA;</button>
-          </div>
-        </div>
-
-        <div class="control-group">
-          <div class="size-row">
-            <label for="releaseSlider">Release</label>
-            <input type="range" id="releaseSlider" min="0.05" max="1" value="0.5" step="0.05">
-            <input type="text" id="releaseInput" class="size-input" value="0.5" maxlength="4">
-            <button type="button" id="releaseReset" class="size-reset" title="Reset">&#x21BA;</button>
-          </div>
-        </div>
-
-        <div class="control-group">
-          <div class="size-row">
-            <label for="transposeSlider">Octave</label>
-            <input type="range" id="transposeSlider" min="-2" max="2" value="0" step="1">
-            <input type="text" id="transposeInput" class="size-input" value="0" maxlength="2">
-            <button type="button" id="transposeReset" class="size-reset" title="Reset">&#x21BA;</button>
-          </div>
-        </div>
-
-        <div class="control-group">
-          <div class="size-row">
-            <label for="reverbSlider">Reverb</label>
-            <input type="range" id="reverbSlider" min="0" max="100" value="35" step="5">
-            <input type="text" id="reverbInput" class="size-input" value="35" maxlength="3">
-            <button type="button" id="reverbReset" class="size-reset" title="Reset">&#x21BA;</button>
           </div>
         </div>
 
@@ -163,6 +171,7 @@
               <button type="button" class="dock-tab" data-dock-tab="action">Action</button>
               <button type="button" class="dock-tab" data-dock-tab="row">Row Tools</button>
             </div>
+            <span id="remapSelectedBadge" class="selected-key-badge"></span>
             <label class="toggle-label"><input type="checkbox" id="remapAutoAdvance" checked><span>Auto-next key</span></label>
           </div>
 

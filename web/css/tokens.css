@@ -10,9 +10,9 @@
   --bg: #f0f0f3;
   --card: #ffffff;
   --surface-subtle: #e5e5ea;
-  --border: #d6d6de;
+  --border: #cccdd6;
   --text: #1d1d1f;
-  --text-muted: #76767c;
+  --text-muted: #52525b;
   --accent: #1d1d1f;
   --ok: #2e6f40;
   --ok-soft: rgba(46, 111, 64, 0.1);
@@ -63,6 +63,7 @@ select {
 .view-panel {
   flex: 1;
   min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   transition: opacity 0.22s ease, visibility 0.22s;
@@ -79,7 +80,7 @@ select {
   background: none;
   border: none;
   color: var(--text-muted);
-  font-size: 0.8rem;
+  font-size: 0.96rem;
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
@@ -102,8 +103,8 @@ select {
   background: transparent;
   color: var(--text);
   border-radius: var(--radius-sm);
-  padding: 0.36rem 0.75rem;
-  font-size: 0.8rem;
+  padding: 0.48rem 0.95rem;
+  font-size: 0.96rem;
   font-weight: 700;
   cursor: pointer;
   transition: all 0.15s ease;

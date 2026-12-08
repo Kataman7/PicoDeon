@@ -1,40 +1,62 @@
-/* Open-canvas Editorial Firmware & Device Page */
+/* Full-Width 3-Column No-Scroll Firmware & Device Dashboard */
 .device-view {
-  padding: 0.8rem 1.2rem 2rem;
-  overflow-y: auto;
+  padding: clamp(0.85rem, 2vh, 1.8rem) clamp(1.2rem, 3vw, 2.5rem);
+  overflow: hidden;
   align-items: center;
+  justify-content: center;
 }
 
 .device-grid {
-  max-width: 680px;
   width: 100%;
+  max-width: 1680px;
+  height: 100%;
+  max-height: 680px;
   margin: 0 auto;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 1fr 1.08fr 1.25fr;
+  gap: 0;
+  align-items: stretch;
 }
 
 .dev-card {
-  padding: 1.35rem 0;
-  border-bottom: 1px solid var(--border);
+  background: transparent;
+  border-left: 1px solid var(--border);
+  padding: 0.25rem clamp(1.1rem, 2.2vw, 2.2rem);
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
+  gap: clamp(0.65rem, 1.3vh, 1.1rem);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.dev-card:first-child {
+  border-left: none;
+  padding-left: 0;
 }
 
 .dev-card:last-child {
-  border-bottom: none;
+  padding-right: 0;
 }
 
 .dev-card h3 {
-  font-size: 1.25rem;
+  font-size: clamp(1.25rem, 1.5vw, 1.55rem);
   font-weight: 700;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--border);
 }
 
 .dev-kv {
   display: grid;
-  grid-template-columns: 140px 1fr;
-  gap: 0.45rem 0.8rem;
-  font-size: 0.88rem;
+  grid-template-columns: 112px 1fr;
+  gap: 0.6rem 0.9rem;
+  font-size: clamp(0.92rem, 1.02vw, 1.05rem);
+}
+
+.dev-card .status {
+  font-size: 0.94rem;
+  white-space: normal;
+  line-height: 1.45;
+  color: var(--text-muted);
 }
 
 .dev-label {
@@ -53,9 +75,9 @@
 .ota-dropzone {
   border: 1.5px dashed var(--border);
   border-radius: var(--radius-sm);
-  padding: 0.95rem;
+  padding: clamp(0.75rem, 1.4vh, 1.2rem);
   text-align: center;
-  font-size: 0.84rem;
+  font-size: 0.95rem;
   color: var(--text-muted);
   cursor: pointer;
   transition: border-color 0.15s, color 0.15s;
@@ -68,8 +90,8 @@
 }
 
 .ota-file-info {
-  font-size: 0.82rem;
-  min-height: 1rem;
+  font-size: 0.9rem;
+  min-height: 1.1rem;
 }
 
 .ota-file-info.ok { color: var(--ok); font-weight: 700; }
@@ -83,7 +105,7 @@
 
 .ota-progress-track {
   width: 100%;
-  height: 6px;
+  height: 7px;
   background: var(--surface-subtle);
   border-radius: 999px;
   overflow: hidden;
@@ -97,18 +119,18 @@
 }
 
 .ota-progress-text {
-  font-size: 0.8rem;
+  font-size: 0.9rem;
   color: var(--text-muted);
   font-weight: 700;
 }
 
 .ota-advanced {
-  margin-top: 0.25rem;
+  margin-top: 0.2rem;
 }
 
 .ota-advanced summary {
   cursor: pointer;
-  font-size: 0.82rem;
+  font-size: 0.96rem;
   font-weight: 700;
   color: var(--text-muted);
   user-select: none;
@@ -132,23 +154,23 @@
 }
 
 .ota-advanced-body {
-  margin-top: 0.65rem;
-  padding-left: 0.75rem;
+  margin-top: 0.55rem;
+  padding-left: 0.85rem;
   border-left: 1.5px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.55rem;
 }
 
 .ota-advanced-desc {
-  font-size: 0.8rem;
+  font-size: clamp(0.84rem, 0.92vw, 0.94rem);
   color: var(--text-muted);
-  line-height: 1.45;
+  line-height: 1.48;
 }
 
 .ota-advanced-desc code {
   background: var(--surface-subtle);
-  padding: 0.08rem 0.3rem;
+  padding: 0.08rem 0.32rem;
   border-radius: 4px;
   color: var(--text);
 }
@@ -160,17 +182,21 @@
   gap: 0.75rem;
 }
 
+.dev-card:last-child .dev-actions {
+  margin-top: auto;
+}
+
 .cfg-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.75rem 1.25rem;
+  gap: clamp(0.55rem, 1.15vh, 1rem) clamp(0.75rem, 1.2vw, 1.2rem);
 }
 
 .cfg-field {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  font-size: 0.82rem;
+  gap: 0.28rem;
+  font-size: clamp(0.86rem, 0.95vw, 0.98rem);
 }
 
 .cfg-field label {
@@ -180,16 +206,17 @@
 
 .cfg-field input,
 .cfg-field select {
-  padding: 0.36rem 0.55rem;
+  padding: 0.44rem 0.65rem;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--card);
   color: var(--text);
-  font-size: 0.84rem;
+  font-size: clamp(0.9rem, 1vw, 1.02rem);
 }
 
 .recovery-steps {
-  font-size: 0.8rem;
+  margin-top: auto;
+  font-size: clamp(0.84rem, 0.92vw, 0.94rem);
   color: var(--text-muted);
   line-height: 1.5;
   list-style: none;
@@ -197,12 +224,16 @@
 
 .recovery-steps code {
   background: var(--surface-subtle);
-  padding: 0.08rem 0.3rem;
+  padding: 0.08rem 0.32rem;
   border-radius: 4px;
   color: var(--text);
 }
 
-@media (max-width: 600px) {
+@media (max-width: 960px) {
+  .device-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
   .cfg-grid {
     grid-template-columns: 1fr;
   }

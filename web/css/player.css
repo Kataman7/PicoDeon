@@ -108,12 +108,12 @@
   body > *:not(.rotate-prompt) { display: none; }
 }
 
-/* Header & Minimal Navigation */
+/* Header & Full-Width Navigation */
 .app-header {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-  padding: 0.55rem 1.2rem 0.3rem;
+  padding: 0.65rem clamp(1.2rem, 3vw, 2.5rem) 0.45rem;
+  flex-shrink: 0;
   z-index: 20;
   opacity: 0;
   transform: translateY(-10px);
@@ -126,17 +126,48 @@ body.playing .app-header {
 }
 
 .nav-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: center;
   gap: 1rem;
-  flex-wrap: wrap;
+  width: 100%;
+  max-width: 1680px;
+  margin: 0 auto;
+}
+
+.header-left {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.header-brand {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.header-midi-select {
+  appearance: none;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font-size: clamp(0.84rem, 0.9vw, 0.95rem);
+  cursor: pointer;
+  max-width: clamp(145px, 15vw, 220px);
+  text-overflow: ellipsis;
 }
 
 .nav-tabs {
   display: inline-flex;
   align-items: center;
-  gap: 1.5rem;
+  gap: 2.2rem;
 }
 
 .nav-tab {
@@ -146,9 +177,9 @@ body.playing .app-header {
   border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--text-muted);
-  font-size: 0.9rem;
+  font-size: 1.12rem;
   font-weight: 700;
-  padding: 0.25rem 0.1rem;
+  padding: 0.28rem 0.15rem;
   cursor: pointer;
   transition: color 0.15s ease, border-color 0.15s ease;
 }
@@ -160,6 +191,33 @@ body.playing .app-header {
 .nav-tab.active {
   color: var(--text);
   border-bottom-color: var(--text);
+}
+
+.header-conn-badge {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.conn-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border);
+  flex-shrink: 0;
+}
+
+.header-conn-badge.connected {
+  color: var(--text);
+}
+
+.header-conn-badge.connected .conn-dot {
+  background: var(--ok);
 }
 
 .nav-dot {
@@ -178,12 +236,16 @@ body.playing .app-header {
 
 /* Play Controls Bar (bottom of Play view) */
 .play-controls-bar {
+  width: 100%;
+  max-width: 1760px;
+  margin: 0 auto;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: center;
   align-items: center;
-  gap: 0.45rem 0.9rem;
-  padding: 0.4rem 1.2rem 0.75rem;
+  gap: clamp(0.35rem, 0.8vw, 1.15rem);
+  padding: 0.55rem clamp(0.75rem, 1.8vw, 2rem) 0.75rem;
+  flex-shrink: 0;
   opacity: 0;
   transform: translateY(10px);
   transition: opacity 0.5s ease, transform 0.5s ease;
@@ -194,11 +256,19 @@ body.playing .play-controls-bar {
   transform: translateY(0);
 }
 
+.control-divider {
+  width: 1px;
+  height: 20px;
+  background: var(--border);
+  flex-shrink: 0;
+}
+
 .control-group {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.15rem;
+  min-width: 0;
 }
 
 .instrument-row {
@@ -208,27 +278,32 @@ body.playing .play-controls-bar {
 }
 
 .instrument-label {
-  font-size: 0.92rem;
+  font-size: clamp(0.92rem, 1vw, 1.1rem);
   font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
 }
 
+.play-controls-bar .btn-link {
+  font-size: clamp(0.82rem, 0.9vw, 0.96rem);
+  white-space: nowrap;
+}
+
 .control-group select {
   appearance: none;
-  padding: 0.26rem 0.55rem;
+  padding: 0.28rem 0.55rem;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--card);
   color: var(--text);
-  font-size: 0.74rem;
+  font-size: clamp(0.82rem, 0.88vw, 0.94rem);
   cursor: pointer;
-  max-width: 165px;
+  max-width: clamp(110px, 10vw, 175px);
   text-overflow: ellipsis;
 }
 
 .status {
-  font-size: 0.66rem;
+  font-size: 0.85rem;
   color: var(--text-muted);
   white-space: nowrap;
 }
@@ -236,19 +311,19 @@ body.playing .play-controls-bar {
 .size-row {
   display: flex;
   align-items: center;
-  gap: 0.28rem;
+  gap: clamp(0.18rem, 0.3vw, 0.36rem);
 }
 
 .size-row label {
-  font-size: 0.68rem;
+  font-size: clamp(0.78rem, 0.85vw, 0.92rem);
   color: var(--text-muted);
   font-weight: 700;
   white-space: nowrap;
 }
 
 .size-row input[type="range"] {
-  width: 58px;
-  height: 3px;
+  width: clamp(38px, 3.8vw, 82px);
+  height: 4px;
   -webkit-appearance: none;
   appearance: none;
   background: var(--border);
@@ -258,21 +333,21 @@ body.playing .play-controls-bar {
 
 .size-row input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   background: var(--accent);
 }
 
 .size-input {
-  width: 2.2rem;
+  width: clamp(2.1rem, 2.3vw, 2.65rem);
   text-align: center;
-  padding: 0.12rem 0.1rem;
+  padding: 0.16rem 0.1rem;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--card);
   color: var(--text);
-  font-size: 0.72rem;
+  font-size: clamp(0.78rem, 0.85vw, 0.9rem);
 }
 
 .size-reset {
@@ -281,7 +356,7 @@ body.playing .play-controls-bar {
   background: none;
   color: var(--text-muted);
   cursor: pointer;
-  font-size: 0.85rem;
+  font-size: clamp(0.9rem, 1vw, 1.05rem);
 }
 
 .toggle-label {
@@ -289,7 +364,7 @@ body.playing .play-controls-bar {
   align-items: center;
   gap: 0.3rem;
   cursor: pointer;
-  font-size: 0.72rem;
+  font-size: clamp(0.8rem, 0.88vw, 0.94rem);
   color: var(--text-muted);
   font-weight: 700;
   white-space: nowrap;
@@ -297,8 +372,8 @@ body.playing .play-controls-bar {
 }
 
 .toggle-label input[type="checkbox"] {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   accent-color: var(--accent);
 }
 
@@ -309,15 +384,16 @@ body.playing .play-controls-bar {
   align-items: center;
   justify-content: center;
   min-height: 0;
+  overflow: hidden;
   touch-action: none;
-  padding: 0.5rem;
+  padding: 0.5rem clamp(1rem, 2.5vw, 2rem);
 }
 
 .keyboard {
   display: inline-flex;
   flex-direction: row;
   align-items: center;
-  gap: calc(min(1.6vw, 2vh) * var(--gap-scale));
+  gap: calc(min(1.8vw, 2.4vh) * var(--gap-scale));
   touch-action: none;
   user-select: none;
 }
@@ -326,7 +402,7 @@ body.playing .play-controls-bar {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: calc(min(1vw, 1.2vh) * var(--gap-scale));
+  gap: calc(min(1.05vw, 1.35vh) * var(--gap-scale));
   flex-shrink: 0;
 }
 
@@ -337,13 +413,13 @@ body.playing .play-controls-bar {
 .keyboard-music-grid {
   display: flex;
   flex-direction: column;
-  gap: calc(min(1vw, 1.2vh) * var(--gap-scale));
+  gap: calc(min(1.05vw, 1.35vh) * var(--gap-scale));
 }
 
 .keyboard-row {
   display: flex;
   justify-content: center;
-  gap: calc(min(1vw, 1.2vh) * var(--gap-scale));
+  gap: calc(min(1.05vw, 1.35vh) * var(--gap-scale));
 }
 
 .key.passive-key {
@@ -352,8 +428,8 @@ body.playing .play-controls-bar {
 
 .key {
   position: relative;
-  width: calc(min(5.2vw, 10.2vh) * var(--key-scale));
-  height: calc(min(5.2vw, 10.2vh) * var(--key-scale));
+  width: calc(min(6.45vw, 12.6vh) * var(--key-scale));
+  height: calc(min(6.45vw, 12.6vh) * var(--key-scale));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -362,9 +438,9 @@ body.playing .play-controls-bar {
   background: var(--card);
   border: 1.5px solid #d5d5dd;
   box-shadow: 0 3px 0 #d0d0d8, 0 4px 8px rgba(0, 0, 0, 0.06);
-  font-size: calc(min(1.15vw, 2.05vh) * var(--key-scale));
+  font-size: calc(min(1.55vw, 2.95vh) * var(--key-scale));
   font-weight: 700;
-  color: var(--text-muted);
+  color: var(--text);
   user-select: none;
   cursor: pointer;
   touch-action: none;
@@ -386,16 +462,16 @@ body.playing .play-controls-bar {
 .key.black {
   background: #2c2c2e;
   border-color: #3f3f44;
-  color: #c2c2c8;
+  color: #f0f0f5;
   box-shadow: 0 3px 0 #141416, 0 4px 8px rgba(0, 0, 0, 0.22);
 }
 
 .key.ctrl-key {
   background: #e4e4ea;
   border-color: #c9c9d2;
-  color: #3a3a40;
+  color: var(--text);
   box-shadow: 0 3px 0 #c6c6d0, 0 4px 8px rgba(0, 0, 0, 0.05);
-  font-size: calc(min(0.85vw, 1.5vh) * var(--key-scale));
+  font-size: calc(min(1.05vw, 2vh) * var(--key-scale));
 }
 
 .key.fn-key {
@@ -487,7 +563,7 @@ body.playing .play-controls-bar {
 }
 
 .soundfont-badge {
-  font-size: 0.76rem;
+  font-size: 0.92rem;
   font-weight: 700;
   color: var(--text-muted);
 }
@@ -504,13 +580,13 @@ body.playing .play-controls-bar {
 
 .instrument-search {
   flex: 1;
-  max-width: 400px;
-  padding: 0.65rem 1rem;
+  max-width: 460px;
+  padding: 0.7rem 1.05rem;
   border: 1.5px solid var(--border);
   border-radius: 10px;
   background: var(--card);
   color: var(--text);
-  font-size: 0.95rem;
+  font-size: 1.05rem;
   outline: none;
 }
 
@@ -527,7 +603,7 @@ body.playing .play-controls-bar {
 .instrument-grid {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   gap: 0.85rem;
   overflow-y: auto;
   padding-bottom: 1.5rem;
@@ -535,12 +611,12 @@ body.playing .play-controls-bar {
 }
 
 .instrument-tile {
-  padding: 0.9rem;
+  padding: 1rem;
   border: 1.5px solid var(--border);
   border-radius: 12px;
   background: var(--card);
   color: var(--text);
-  font-size: 0.9rem;
+  font-size: 1.05rem;
   font-weight: 700;
   text-align: center;
   cursor: pointer;

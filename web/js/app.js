@@ -61,6 +61,8 @@ const els = {
   clickPrompt: $('clickPrompt'),
   mainApp: $('mainApp'),
   navTabs: document.querySelectorAll('[data-view-tab]'),
+  headerConnBadge: $('headerConnBadge'),
+  headerConnText: $('headerConnText'),
   playView: $('playView'),
   remapView: $('remapView'),
   deviceView: $('deviceView'),
@@ -111,6 +113,14 @@ function setStatus(msg, isError = false) {
   }
 }
 
+function updateHeaderConnection(connected, info) {
+  if (!els.headerConnBadge || !els.headerConnText) return;
+  els.headerConnBadge.classList.toggle('connected', Boolean(connected));
+  els.headerConnText.textContent = connected
+    ? (info?.version ? `Connected · v${info.version}` : 'Connected')
+    : 'Offline';
+}
+
 function effectiveSemitoneShift() {
   return (state.browserTransposeOct * SEMITONES_PER_OCTAVE) +
          (state.deviceOctave * SEMITONES_PER_OCTAVE) +
@@ -159,6 +169,8 @@ function switchView(nextView) {
   if (nextView === 'play') {
     updatePlayKeyboardView();
     renderPlaySlotSelector();
+  } else if (nextView === 'remap') {
+    remapStudio?.replayPianoEntrance();
   }
 }
 
@@ -339,6 +351,7 @@ async function performNativeHandshake() {
     state.slots = loadedSlots.map(cloneSlot);
     state.flashSlots = loadedSlots.map(cloneSlot);
 
+    updateHeaderConnection(true, info);
     renderPlaySlotSelector();
     updatePlayKeyboardView();
     remapStudio.setData({
@@ -353,6 +366,7 @@ async function performNativeHandshake() {
     if (seq !== state.handshakeSeq) return;
     state.nativeConnected = false;
     state.deviceInfo = null;
+    updateHeaderConnection(false, null);
     remapStudio.setData({
       slots: state.slots,
       flashSlots: state.flashSlots,
@@ -396,6 +410,7 @@ function connectSelectedMidi(id) {
   if (!res) {
     state.nativeConnected = false;
     state.deviceInfo = null;
+    updateHeaderConnection(false, null);
     return;
   }
   performNativeHandshake();
@@ -660,6 +675,7 @@ function init() {
     onConnectionLost: () => {
       state.nativeConnected = false;
       state.deviceInfo = null;
+      updateHeaderConnection(false, null);
       activeHardwareKeys.clear();
       audio.allNotesOff();
       playKeyboard.clearAllHighlights();
