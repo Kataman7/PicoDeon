@@ -68,7 +68,10 @@ export function createDeviceUpdater({
     debounceRelease: rootEl.querySelector('#cfgDebounceRelease'),
     dupMode: rootEl.querySelector('#cfgDupMode'),
     btnSaveSettings: rootEl.querySelector('#btnCfgSave'),
-    btnFactoryReset: rootEl.querySelector('#btnCfgFactoryReset')
+    btnFactoryReset: rootEl.querySelector('#btnCfgFactoryReset'),
+    mobileTabs: rootEl.querySelectorAll('[data-dev-tab]'),
+    mobileCards: rootEl.querySelectorAll('[data-dev-card]'),
+    iosMidiNotice: rootEl.querySelector('#iosMidiNotice')
   };
 
   function renderDeviceInfo() {
@@ -413,6 +416,18 @@ export function createDeviceUpdater({
         onStatus?.(`Factory reset failed: ${err.message}`, true);
       }
     });
+
+    els.mobileTabs.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.devTab;
+        els.mobileTabs.forEach((b) => b.classList.toggle('active', b.dataset.devTab === target));
+        els.mobileCards.forEach((card) => card.classList.toggle('mobile-card-active', card.dataset.devCard === target));
+      });
+    });
+
+    if (els.iosMidiNotice && !('requestMIDIAccess' in navigator)) {
+      els.iosMidiNotice.classList.remove('hidden');
+    }
   }
 
   function setDeviceState({ info, settings }) {

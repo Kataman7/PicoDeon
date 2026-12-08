@@ -21,7 +21,8 @@ import {
 import { createKeyboardView } from './keyboard.js';
 
 const PIANO_OCTAVE_MIN = 0;
-const PIANO_OCTAVE_MAX = 6;
+const PIANO_OCTAVE_MAX_3OCT = 6;
+const PIANO_OCTAVE_MAX_2OCT = 7;
 
 export function createRemapStudio({
   rootEl,
@@ -41,24 +42,40 @@ export function createRemapStudio({
   let autoAdvance = true;
   let solfege = false;
   let hardwareConnected = false;
+  let swapMode = false;
+  let pianoAnimateTimer = null;
+
+  const compactPhoneQuery = window.matchMedia('(max-height: 540px), (max-width: 760px)');
+
+  function getPianoOctaveSpan() {
+    return compactPhoneQuery.matches ? 2 : 3;
+  }
+
+  function getPianoMaxBaseOctave() {
+    return getPianoOctaveSpan() === 2 ? PIANO_OCTAVE_MAX_2OCT : PIANO_OCTAVE_MAX_3OCT;
+  }
 
   const undoStack = [];
   const redoStack = [];
 
   const els = {
     slotTabs: rootEl.querySelector('#remapSlotTabs'),
+    slotSelect: rootEl.querySelector('#remapSlotSelect'),
     layerBtns: rootEl.querySelectorAll('[data-remap-layer]'),
     fnLiveBadge: rootEl.querySelector('#remapFnLiveBadge'),
+    btnSwap: rootEl.querySelector('#btnRemapSwap'),
     btnUndo: rootEl.querySelector('#btnRemapUndo'),
     btnRevert: rootEl.querySelector('#btnRemapRevert'),
     btnSaveDevice: rootEl.querySelector('#btnRemapSaveDevice'),
     dirtyBadge: rootEl.querySelector('#remapDirtyBadge'),
     keyboardContainer: rootEl.querySelector('#remapKeyboard'),
+    dock: rootEl.querySelector('.remap-dock'),
     idleHint: rootEl.querySelector('#remapIdleHint'),
     editorArea: rootEl.querySelector('#remapEditorArea'),
     dockTabs: rootEl.querySelectorAll('[data-dock-tab]'),
     dockPanels: rootEl.querySelectorAll('[data-dock-panel]'),
     selectedBadge: rootEl.querySelector('#remapSelectedBadge'),
+    btnCloseDock: rootEl.querySelector('#btnRemapCloseDock'),
     autoAdvanceToggle: rootEl.querySelector('#remapAutoAdvance'),
     pianoKeys: rootEl.querySelector('#remapPianoKeys'),
     pianoOctLabel: rootEl.querySelector('#remapPianoOctLabel'),
@@ -132,6 +149,7 @@ export function createRemapStudio({
     slots[snap.slot].layers[snap.layer] = cloneLayer(snap.entries);
     activeSlot = snap.slot;
     activeLayer = snap.layer;
+    swapMode = false;
     syncLayerToDevice(snap.slot, snap.layer);
     renderAll();
     onSlotsChanged?.(slots, activeSlot);
@@ -208,13 +226,25 @@ export function createRemapStudio({
 
   function renderSlotTabs() {
     els.slotTabs.innerHTML = '';
+    if (els.slotSelect) els.slotSelect.innerHTML = '';
     for (let s = 0; s < slots.length; s++) {
+      const slotName = slots[s]?.name || `Slot ${s + 1}`;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `slot-tab${s === activeSlot ? ' active' : ''}`;
-      btn.innerHTML = `<span class="slot-num">${s + 1}</span><span>${escapeHtml(slots[s]?.name || `Slot ${s + 1}`)}</span>`;
+      btn.innerHTML = `<span class="slot-num">${s + 1}</span><span>${escapeHtml(slotName)}</span>`;
       btn.addEventListener('click', () => selectSlot(s));
       els.slotTabs.appendChild(btn);
+
+      if (els.slotSelect) {
+        const opt = document.createElement('option');
+        opt.value = String(s);
+        opt.textContent = `${s + 1}. ${slotName}`;
+        els.slotSelect.appendChild(opt);
+      }
+    }
+    if (els.slotSelect && slots.length) {
+      els.slotSelect.value = String(activeSlot);
     }
   }
 
@@ -225,14 +255,27 @@ export function createRemapStudio({
     });
   }
 
+  function renderSwapButton() {
+    if (!els.btnSwap) return;
+    const hasSelection = selectedIdx >= 0 && selectedIdx < MATRIX_KEYS;
+    if (!hasSelection) swapMode = false;
+    els.btnSwap.disabled = !hasSelection;
+    els.btnSwap.classList.toggle('primary', swapMode);
+    els.btnSwap.classList.toggle('active', swapMode);
+  }
+
   function renderGuidedPromptAndDock() {
     const hasSelection = selectedIdx >= 0 && selectedIdx < MATRIX_KEYS;
     const wasHidden = els.editorArea.classList.contains('hidden');
+    els.dock?.classList.toggle('has-selection', hasSelection);
     els.idleHint.classList.toggle('hidden', hasSelection);
     els.editorArea.classList.toggle('hidden', !hasSelection);
+    renderSwapButton();
     if (els.selectedBadge) {
       if (!hasSelection) {
         els.selectedBadge.textContent = '';
+      } else if (swapMode) {
+        els.selectedBadge.textContent = 'Swap: tap target key';
       } else {
         const row = Math.floor(selectedIdx / MATRIX_COLS) + 1;
         const col = (selectedIdx % MATRIX_COLS) + 1;
@@ -294,10 +337,29 @@ export function createRemapStudio({
     });
   }
 
+  function clearPianoEntranceAnimation() {
+    if (pianoAnimateTimer) {
+      clearTimeout(pianoAnimateTimer);
+      pianoAnimateTimer = null;
+    }
+    els.pianoKeys.classList.remove('piano-animate');
+    els.pianoKeys.querySelectorAll('.piano-key').forEach((keyBtn) => {
+      keyBtn.style.animationDelay = '';
+    });
+  }
+
   function renderMiniPiano({ animate = false, direction = 1 } = {}) {
+    if (pianoAnimateTimer) {
+      clearTimeout(pianoAnimateTimer);
+      pianoAnimateTimer = null;
+    }
+
+    const span = getPianoOctaveSpan();
+    const maxBase = getPianoMaxBaseOctave();
+    if (pianoBaseOctave > maxBase) pianoBaseOctave = maxBase;
     const startMidi = (pianoBaseOctave + 1) * 12;
-    const count = 37;
-    els.pianoOctLabel.textContent = `C${pianoBaseOctave} – C${pianoBaseOctave + 3}`;
+    const count = span * 12 + 1;
+    els.pianoOctLabel.textContent = `C${pianoBaseOctave} – C${pianoBaseOctave + span}`;
 
     const currentNoteMidi = getSelectedNoteMidi();
 
@@ -325,7 +387,49 @@ export function createRemapStudio({
       btn.className = `piano-key${black ? ' black' : ' white'}${isCurrent ? ' current-note' : ''}`;
       btn.textContent = midiToFullName(m, solfege);
       btn.title = midiToFullName(m, solfege);
-      btn.addEventListener('click', () => {
+
+      let pressReleaseTimer = null;
+      let pressStartedAt = 0;
+      const releaseKeyPress = () => {
+        if (pressReleaseTimer) {
+          clearTimeout(pressReleaseTimer);
+          pressReleaseTimer = null;
+        }
+        const elapsed = performance.now() - pressStartedAt;
+        const remaining = Math.max(0, 115 - elapsed);
+        if (remaining === 0) {
+          btn.classList.remove('pressed');
+        } else {
+          pressReleaseTimer = setTimeout(() => {
+            pressReleaseTimer = null;
+            btn.classList.remove('pressed');
+          }, remaining);
+        }
+      };
+
+      btn.addEventListener('pointerdown', () => {
+        clearPianoEntranceAnimation();
+        if (pressReleaseTimer) {
+          clearTimeout(pressReleaseTimer);
+          pressReleaseTimer = null;
+        }
+        pressStartedAt = performance.now();
+        btn.classList.add('pressed');
+      });
+      btn.addEventListener('pointerup', releaseKeyPress);
+      btn.addEventListener('pointerleave', releaseKeyPress);
+      btn.addEventListener('pointercancel', releaseKeyPress);
+
+      btn.addEventListener('click', (e) => {
+        if (e.detail === 0) {
+          clearPianoEntranceAnimation();
+          if (pressReleaseTimer) clearTimeout(pressReleaseTimer);
+          btn.classList.add('pressed');
+          pressReleaseTimer = setTimeout(() => {
+            pressReleaseTimer = null;
+            btn.classList.remove('pressed');
+          }, 130);
+        }
         audioEngine.previewNote(m, 240);
         assignSelectedKey({ type: ACT.NOTE, param1: m, param2: 0 });
       });
@@ -356,6 +460,8 @@ export function createRemapStudio({
     if (animate) {
       void els.editorArea.offsetHeight;
       els.pianoKeys.classList.add('piano-animate');
+      const totalDurationMs = 160 + Math.max(0, whiteCount - 1) * 24 + 500;
+      pianoAnimateTimer = setTimeout(clearPianoEntranceAnimation, totalDurationMs);
     }
     els.pianoKeys.appendChild(whiteRow);
     els.pianoKeys.appendChild(blackRow);
@@ -394,6 +500,7 @@ export function createRemapStudio({
     if (slotIdx < 0 || slotIdx >= slots.length) return;
     audioEngine.allNotesOff();
     activeSlot = slotIdx;
+    swapMode = false;
     if (hardwareConnected && midiClient.hasBidirectionalPort()) {
       try {
         await midiClient.sendStatusCommand(CMD.SET_ACTIVE_SLOT, new Uint8Array([slotIdx]));
@@ -463,15 +570,47 @@ export function createRemapStudio({
     const remapStage = rootEl.querySelector('.remap-stage');
     remapStage?.addEventListener('click', (e) => {
       if (e.target.closest('.key')) return;
-      if (selectedIdx >= 0) {
+      if (selectedIdx >= 0 || swapMode) {
         selectedIdx = -1;
+        swapMode = false;
         kbd.setSelected(-1);
         renderGuidedPromptAndDock();
       }
     });
 
+    els.slotSelect?.addEventListener('change', () => {
+      selectSlot(parseInt(els.slotSelect.value, 10) || 0);
+    });
+
+    els.btnSwap?.addEventListener('click', () => {
+      if (selectedIdx < 0) return;
+      swapMode = !swapMode;
+      renderGuidedPromptAndDock();
+    });
+
+    els.btnCloseDock?.addEventListener('click', () => {
+      selectedIdx = -1;
+      swapMode = false;
+      kbd.setSelected(-1);
+      renderGuidedPromptAndDock();
+    });
+
+    compactPhoneQuery.addEventListener('change', () => {
+      renderMiniPiano();
+    });
+
     kbd.setCallbacks({
       onSelect: (idx) => {
+        if (swapMode && selectedIdx >= 0) {
+          if (idx === selectedIdx) {
+            swapMode = false;
+            renderGuidedPromptAndDock();
+            return;
+          }
+          swapMode = false;
+          swapKeys(selectedIdx, idx);
+          return;
+        }
         selectedIdx = idx;
         kbd.setSelected(idx);
         const justOpened = renderGuidedPromptAndDock();
@@ -491,6 +630,7 @@ export function createRemapStudio({
     els.layerBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         activeLayer = parseInt(btn.dataset.remapLayer, 10) ? 1 : 0;
+        swapMode = false;
         renderLayerButtons();
         renderKeyboardState();
       });
@@ -553,7 +693,7 @@ export function createRemapStudio({
       }
     });
     els.btnPianoOctUp.addEventListener('click', () => {
-      if (pianoBaseOctave < PIANO_OCTAVE_MAX) {
+      if (pianoBaseOctave < getPianoMaxBaseOctave()) {
         pianoBaseOctave++;
         renderMiniPiano({ animate: true, direction: 1 });
       }

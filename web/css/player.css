@@ -103,7 +103,7 @@
   to { transform: rotate(360deg); }
 }
 
-@media (orientation: portrait) and (max-width: 768px) {
+@media (orientation: portrait) and (max-width: 600px) {
   .rotate-prompt { display: flex; }
   body > *:not(.rotate-prompt) { display: none; }
 }
@@ -193,8 +193,31 @@ body.playing .app-header {
   border-bottom-color: var(--text);
 }
 
-.header-conn-badge {
+.header-right {
   justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.header-icon-btn {
+  display: none;
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  border-radius: 7px;
+  padding: 0.16rem 0.45rem;
+  font-size: 0.95rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.header-icon-btn:hover {
+  border-color: var(--text);
+}
+
+.header-conn-badge {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
@@ -202,6 +225,10 @@ body.playing .app-header {
   font-weight: 700;
   color: var(--text-muted);
   white-space: nowrap;
+}
+
+body.no-web-midi .header-midi-select {
+  display: none;
 }
 
 .conn-dot {
@@ -632,4 +659,205 @@ body.playing .play-controls-bar {
   background: var(--text);
   color: var(--card);
   border-color: var(--text);
+}
+
+.mobile-only-close,
+.play-mobile-bar,
+.zen-exit-btn {
+  display: none;
+}
+
+/* Tablet mode — keep PC layout adapted cleanly */
+@media (min-width: 761px) and (min-height: 541px) and (max-width: 1220px) {
+  .header-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .play-controls-bar {
+    flex-wrap: wrap;
+    row-gap: 0.45rem;
+    padding: 0.45rem 1.2rem 0.65rem;
+  }
+
+  .control-divider {
+    display: none;
+  }
+}
+
+/* Phone compact mode (landscape smartphones) */
+@media (max-height: 540px), (max-width: 760px) {
+  .app-header {
+    padding: 0.3rem max(0.75rem, env(safe-area-inset-right)) 0.25rem max(0.75rem, env(safe-area-inset-left));
+  }
+
+  .header-brand,
+  #headerConnText {
+    display: none;
+  }
+
+  .header-midi-select {
+    max-width: 125px;
+    padding: 0.2rem 0.45rem;
+    font-size: 0.8rem;
+  }
+
+  .nav-tabs {
+    gap: 1.4rem;
+  }
+
+  .nav-tab {
+    font-size: 0.95rem;
+    padding: 0.16rem 0.1rem;
+  }
+
+  .header-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .keyboard-stage {
+    padding: 0.2rem max(0.5rem, env(safe-area-inset-right)) 0.2rem max(0.5rem, env(safe-area-inset-left));
+  }
+
+  .keyboard {
+    gap: calc(min(1.1vw, 1.5vh) * var(--gap-scale));
+  }
+
+  .keyboard-ctrl-col,
+  .keyboard-music-grid,
+  .keyboard-row {
+    gap: calc(min(0.75vw, 1.1vh) * var(--gap-scale));
+  }
+
+  .key {
+    width: calc(min(7.0vw, 15.0vh) * var(--key-scale));
+    height: calc(min(7.0vw, 15.0vh) * var(--key-scale));
+    font-size: calc(min(1.85vw, 3.8vh) * var(--key-scale));
+  }
+
+  .key.ctrl-key {
+    font-size: calc(min(1.25vw, 2.4vh) * var(--key-scale));
+  }
+
+  .play-mobile-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+    height: calc(40px + env(safe-area-inset-bottom));
+    padding: 0.2rem max(0.75rem, env(safe-area-inset-right)) max(0.25rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+    flex-shrink: 0;
+  }
+
+  .mobile-inst-btn {
+    max-width: 190px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mobile-oct-stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .mobile-oct-val {
+    min-width: 1.5rem;
+    text-align: center;
+    font-size: 0.88rem;
+    font-weight: 700;
+  }
+
+  .play-controls-bar {
+    display: none;
+  }
+
+  .play-controls-bar.mobile-open {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0.55rem 0.9rem;
+    position: fixed;
+    left: max(0.75rem, env(safe-area-inset-left));
+    right: max(0.75rem, env(safe-area-inset-right));
+    bottom: max(0.5rem, env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 1rem);
+    overflow-y: auto;
+    z-index: 45;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+    padding: 0.75rem 1rem;
+  }
+
+  .play-controls-bar.mobile-open .control-divider {
+    display: none;
+  }
+
+  .play-controls-bar.mobile-open .mobile-only-close {
+    display: inline-flex;
+  }
+
+  body.play-zen .app-header,
+  body.play-zen .play-mobile-bar {
+    display: none;
+  }
+
+  body.play-zen .key {
+    width: calc(min(7.5vw, 17.2vh) * var(--key-scale));
+    height: calc(min(7.5vw, 17.2vh) * var(--key-scale));
+    font-size: calc(min(2.0vw, 4.3vh) * var(--key-scale));
+  }
+
+  body.play-zen .zen-exit-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    top: max(0.5rem, env(safe-area-inset-top));
+    right: max(0.65rem, env(safe-area-inset-right));
+    z-index: 40;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.85);
+    color: var(--text);
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .instrument-view {
+    padding: 0.85rem max(1rem, env(safe-area-inset-right)) max(0.85rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  }
+
+  .modal-header {
+    margin-bottom: 0.75rem;
+    gap: 0.6rem;
+  }
+
+  .modal-title {
+    font-size: 1.35rem;
+  }
+
+  .instrument-search {
+    padding: 0.45rem 0.75rem;
+    font-size: 0.92rem;
+  }
+
+  .instrument-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 0.55rem;
+  }
+
+  .instrument-tile {
+    padding: 0.65rem;
+    font-size: 0.9rem;
+  }
 }

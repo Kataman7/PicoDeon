@@ -47,6 +47,14 @@ select {
   font-family: inherit;
 }
 
+button,
+input,
+select,
+.key,
+.piano-key {
+  -webkit-tap-highlight-color: transparent;
+}
+
 .hidden {
   display: none !important;
 }

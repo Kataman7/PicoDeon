@@ -1,0 +1,17 @@
+{
+  "name": "PicoDeon Player",
+  "short_name": "PicoDeon",
+  "description": "Browser-based accordion instrument, key remapper, and firmware updater.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#f0f0f3",
+  "theme_color": "#f0f0f3",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

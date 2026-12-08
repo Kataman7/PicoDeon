@@ -34,13 +34,15 @@ const PREF = {
   SOLFEGE: 'picodeon-solfege',
   SQUARE: 'picodeon-square',
   TRANSPOSE: 'picodeon-transpose',
-  INSTRUMENT: 'picodeon-instrument'
+  INSTRUMENT: 'picodeon-instrument',
+  HAPTIC: 'picodeon-haptic'
 };
 
 const state = {
   view: 'play', // 'play' | 'remap' | 'device'
   instrumentKey: storage.getString(PREF.INSTRUMENT, DEFAULT_INSTRUMENT),
   solfege: storage.getBoolean(PREF.SOLFEGE, false),
+  haptic: storage.getBoolean(PREF.HAPTIC, true),
   browserTransposeOct: Math.max(-2, Math.min(2, storage.getNumber(PREF.TRANSPOSE, 0))),
   deviceOctave: 0,
   deviceTranspose: 0,
@@ -63,13 +65,25 @@ const els = {
   navTabs: document.querySelectorAll('[data-view-tab]'),
   headerConnBadge: $('headerConnBadge'),
   headerConnText: $('headerConnText'),
+  btnFullscreen: $('btnFullscreen'),
   playView: $('playView'),
   remapView: $('remapView'),
   deviceView: $('deviceView'),
   updateDot: $('navUpdateDot'),
+  playControlsBar: $('playControlsBar'),
   playSlotSelect: $('playSlotSelect'),
   currentInstrumentLabel: $('currentInstrumentLabel'),
   btnInstrument: $('btnInstrument'),
+  btnMobileInstrument: $('btnMobileInstrument'),
+  btnMobileOctDown: $('btnMobileOctDown'),
+  btnMobileOctUp: $('btnMobileOctUp'),
+  mobileOctVal: $('mobileOctVal'),
+  btnMobileSettings: $('btnMobileSettings'),
+  btnClosePlaySettings: $('btnClosePlaySettings'),
+  btnMobileZen: $('btnMobileZen'),
+  btnExitZen: $('btnExitZen'),
+  hapticToggleWrap: $('hapticToggleWrap'),
+  hapticToggle: $('hapticToggle'),
   instrumentModal: $('instrumentModal'),
   instrumentSearch: $('instrumentSearch'),
   btnCloseModal: $('btnCloseModal'),
@@ -113,6 +127,11 @@ function setStatus(msg, isError = false) {
   }
 }
 
+function syncInstrumentLabels(label) {
+  if (els.currentInstrumentLabel) els.currentInstrumentLabel.textContent = label;
+  if (els.btnMobileInstrument) els.btnMobileInstrument.textContent = label;
+}
+
 function updateHeaderConnection(connected, info) {
   if (!els.headerConnBadge || !els.headerConnText) return;
   els.headerConnBadge.classList.toggle('connected', Boolean(connected));
@@ -154,6 +173,8 @@ function renderPlaySlotSelector() {
 
 function switchView(nextView) {
   state.view = nextView;
+  els.playControlsBar?.classList.remove('mobile-open');
+  document.body.classList.remove('play-zen');
   els.navTabs.forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.viewTab === nextView);
   });
@@ -177,6 +198,10 @@ function switchView(nextView) {
 function handleVirtualKeyDown(keyIdx, pointerKey) {
   const entry = currentPlayLayerEntries()[keyIdx];
   if (!entry) return;
+
+  if (state.haptic && 'vibrate' in navigator && entry.type !== ACT.NONE && entry.type !== ACT.FN) {
+    navigator.vibrate(8);
+  }
 
   if (entry.type === ACT.OCTAVE_DOWN) {
     state.deviceOctave = Math.max(-3, state.deviceOctave - 1);
@@ -464,7 +489,7 @@ function populateInstrumentGrid(filter = '') {
       if (!audio.hasCustomSoundFont()) {
         storage.setString(PREF.INSTRUMENT, preset.key);
       }
-      els.currentInstrumentLabel.textContent = preset.label;
+      syncInstrumentLabels(preset.label);
       audio.allNotesOff();
       audio.loadInstrument(preset);
       closeInstrumentModal();
@@ -523,8 +548,17 @@ function applyBrowserTranspose(val) {
   state.browserTransposeOct = clamped;
   els.transposeSlider.value = String(clamped);
   els.transposeInput.value = String(clamped);
+  if (els.mobileOctVal) {
+    els.mobileOctVal.textContent = clamped > 0 ? `+${clamped}` : String(clamped);
+  }
   storage.setNumber(PREF.TRANSPOSE, clamped);
   updatePlayKeyboardView();
+}
+
+function applyHaptic(enabled) {
+  state.haptic = Boolean(enabled);
+  if (els.hapticToggle) els.hapticToggle.checked = state.haptic;
+  storage.setBoolean(PREF.HAPTIC, state.haptic);
 }
 
 function applySolfege(enabled) {
@@ -611,7 +645,7 @@ async function bootApp() {
     }
   });
   const label = INSTRUMENTS[state.instrumentKey] || INSTRUMENTS[DEFAULT_INSTRUMENT];
-  els.currentInstrumentLabel.textContent = label;
+  syncInstrumentLabels(label);
   audio.loadInstrument(state.instrumentKey).catch(() => {});
 
   const midiRes = await midi.init();
@@ -714,7 +748,7 @@ function init() {
       els.soundfontNameLabel.textContent = res.soundfontName;
       if (res.selected) {
         state.instrumentKey = res.selected.key;
-        els.currentInstrumentLabel.textContent = res.selected.label;
+        syncInstrumentLabels(res.selected.label);
       }
       populateInstrumentGrid(els.instrumentSearch.value);
     } catch (err) {
@@ -731,6 +765,43 @@ function init() {
   els.solfegeToggle.addEventListener('change', () => applySolfege(els.solfegeToggle.checked));
   els.squareToggle.addEventListener('change', () => applySquare(els.squareToggle.checked));
 
+  if (!('requestMIDIAccess' in navigator)) {
+    document.body.classList.add('no-web-midi');
+  }
+
+  if (document.fullscreenEnabled && els.btnFullscreen) {
+    els.btnFullscreen.classList.remove('hidden');
+    els.btnFullscreen.addEventListener('click', () => {
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      } else {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+    });
+  }
+
+  if ('vibrate' in navigator && els.hapticToggleWrap && els.hapticToggle) {
+    els.hapticToggleWrap.classList.remove('hidden');
+    els.hapticToggle.addEventListener('change', () => applyHaptic(els.hapticToggle.checked));
+  }
+
+  els.btnMobileInstrument?.addEventListener('click', openInstrumentModal);
+  els.btnMobileOctDown?.addEventListener('click', () => applyBrowserTranspose(state.browserTransposeOct - 1));
+  els.btnMobileOctUp?.addEventListener('click', () => applyBrowserTranspose(state.browserTransposeOct + 1));
+  els.btnMobileSettings?.addEventListener('click', () => {
+    els.playControlsBar?.classList.toggle('mobile-open');
+  });
+  els.btnClosePlaySettings?.addEventListener('click', () => {
+    els.playControlsBar?.classList.remove('mobile-open');
+  });
+  els.btnMobileZen?.addEventListener('click', () => {
+    els.playControlsBar?.classList.remove('mobile-open');
+    document.body.classList.add('play-zen');
+  });
+  els.btnExitZen?.addEventListener('click', () => {
+    document.body.classList.remove('play-zen');
+  });
+
   els.landingScreen.addEventListener('click', bootApp, { once: true });
   startLandingTypewriter();
 
@@ -742,6 +813,7 @@ function init() {
   applyBrowserTranspose(storage.getNumber(PREF.TRANSPOSE, 0));
   applySolfege(storage.getBoolean(PREF.SOLFEGE, false));
   applySquare(storage.getBoolean(PREF.SQUARE, false));
+  applyHaptic(storage.getBoolean(PREF.HAPTIC, true));
 
   setStatus('Click anywhere to start');
 }

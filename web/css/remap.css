@@ -220,16 +220,30 @@
 }
 
 .dock-tabs-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
   gap: 1rem;
-  flex-wrap: wrap;
+  height: 2rem;
+  flex-shrink: 0;
 }
 
 .dock-tabs {
+  justify-self: start;
   display: inline-flex;
   gap: 1.5rem;
+}
+
+.dock-row-right {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.mobile-slot-select,
+.mobile-dock-close {
+  display: none;
 }
 
 .dock-tab {
@@ -250,13 +264,20 @@
 }
 
 .selected-key-badge {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.9rem;
+  min-width: 11.5rem;
+  padding: 0 0.75rem;
+  line-height: 1;
   font-size: 0.96rem;
   font-weight: 700;
   color: var(--text);
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 7px;
-  padding: 0.18rem 0.65rem;
   white-space: nowrap;
 }
 
@@ -323,6 +344,8 @@
   min-height: 105px;
   max-height: 165px;
   width: 100%;
+  padding-bottom: 5px;
+  perspective: 700px;
   user-select: none;
 }
 
@@ -333,11 +356,12 @@
 }
 
 .piano-key.white {
+  position: relative;
   flex: 1;
   height: 100%;
-  background: #ffffff;
-  border: 1px solid #c8c8d2;
-  box-shadow: 0 2px 0 #d0d0d8;
+  background: linear-gradient(180deg, #fafafa 0%, #ffffff 75%, #f1f1f5 100%);
+  border: 1px solid #c6c6d0;
+  box-shadow: 0 4px 0 #c8c8d2, 0 5px 8px rgba(0, 0, 0, 0.06);
   border-radius: 0 0 6px 6px;
   display: flex;
   align-items: flex-end;
@@ -347,25 +371,38 @@
   font-weight: 700;
   color: var(--text);
   cursor: pointer;
+  transform: rotateX(0deg);
   transform-origin: top center;
-  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, transform 0.08s ease;
+  transition: transform 0.06s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.06s ease, background 0.1s ease, border-color 0.1s ease;
 }
 
 .piano-key.white:hover {
-  background: #e6e6ec;
+  background: linear-gradient(180deg, #f2f2f6 0%, #f8f8fb 100%);
   color: var(--text);
 }
 
-.piano-key.white:active {
-  transform: scaleY(0.985);
-  background: #e2e2e8;
-  border-color: #b4b4c0;
-  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.14);
+.piano-key.white.current-note {
+  background: linear-gradient(180deg, #eaeaf2 0%, #e1e1ea 100%);
 }
 
-.piano-key.white.current-note {
-  background: #dcdce6;
-  box-shadow: inset 0 -3px 0 var(--text);
+.piano-key.white.current-note::after {
+  content: "";
+  position: absolute;
+  left: 26%;
+  right: 26%;
+  bottom: 3px;
+  height: 3px;
+  border-radius: 99px;
+  background: var(--text);
+  pointer-events: none;
+}
+
+.piano-key.white.pressed,
+.piano-key.white:active {
+  transform: rotateX(-8deg);
+  background: linear-gradient(180deg, #e2e2ea 0%, #ebebf0 100%);
+  border-color: #b4b4c0;
+  box-shadow: 0 1px 0 #bcbcc8, inset 0 3px 6px rgba(0, 0, 0, 0.14);
 }
 
 .piano-blacks {
@@ -381,9 +418,9 @@
   position: absolute;
   top: 0;
   height: 100%;
-  background: #2c2c2e;
-  border: 1px solid #141416;
-  box-shadow: 0 3px 4px rgba(0, 0, 0, 0.2), inset 0 -4px 0 #141416;
+  background: linear-gradient(180deg, #3c3c42 0%, #26262b 78%, #1d1d21 100%);
+  border: 1px solid #141417;
+  box-shadow: 0 4px 0 #101013, 0 6px 9px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   border-radius: 0 0 5px 5px;
   color: #f0f0f5;
   font-size: clamp(0.66rem, 0.76vw, 0.82rem);
@@ -391,33 +428,46 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding-bottom: 6px;
+  padding-bottom: 9px;
   cursor: pointer;
   pointer-events: auto;
   z-index: 2;
+  transform: rotateX(0deg);
   transform-origin: top center;
-  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, transform 0.08s ease;
+  transition: transform 0.06s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.06s ease, background 0.1s ease, border-color 0.1s ease;
 }
 
 .piano-key.black:hover {
-  background: #202024;
-  border-color: #3f3f46;
+  background: linear-gradient(180deg, #45454c 0%, #2c2c32 80%, #222227 100%);
+  border-color: #2b2b31;
   color: #ffffff;
-}
-
-.piano-key.black:active {
-  transform: scaleY(0.975);
-  background: #18181b;
-  border-color: #5a5a66;
-  color: #ffffff;
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75);
 }
 
 .piano-key.black.current-note {
-  background: #42424a;
-  border-color: #6b6b76;
+  background: linear-gradient(180deg, #52525c 0%, #3a3a42 82%, #2f2f36 100%);
+  border-color: #585864;
   color: #ffffff;
-  box-shadow: inset 0 -3px 0 #ffffff;
+}
+
+.piano-key.black.current-note::after {
+  content: "";
+  position: absolute;
+  left: 24%;
+  right: 24%;
+  bottom: 3px;
+  height: 2.5px;
+  border-radius: 99px;
+  background: #ffffff;
+  pointer-events: none;
+}
+
+.piano-key.black.pressed,
+.piano-key.black:active {
+  transform: rotateX(-10deg) translateZ(-2px);
+  background: linear-gradient(180deg, #202024 0%, #17171a 100%);
+  border-color: #3a3a44;
+  color: #ffffff;
+  box-shadow: 0 1px 0 #0c0c0e, 0 1px 2px rgba(0, 0, 0, 0.22), inset 0 2px 5px rgba(0, 0, 0, 0.72);
 }
 
 .mini-piano.piano-animate .piano-key.white {
@@ -510,4 +560,181 @@
   font-size: 0.95rem;
   background: var(--card);
   color: var(--text);
+}
+
+/* Tablet mode — keep PC layout adapted cleanly */
+@media (min-width: 761px) and (min-height: 541px) and (max-width: 1220px) {
+  .remap-topbar {
+    gap: 0.5rem;
+  }
+
+  .remap-slots-group,
+  .remap-save-group {
+    gap: 0.45rem;
+  }
+
+  .slot-tab {
+    font-size: 0.88rem;
+    padding: 0.28rem 0.52rem;
+  }
+
+  .remap-keyboard .key {
+    width: clamp(36px, min(6.2vw, 7.8vh), 72px);
+    height: clamp(36px, min(6.2vw, 7.8vh), 72px);
+    font-size: clamp(0.74rem, min(1.25vw, 1.8vh), 1.05rem);
+  }
+}
+
+/* Phone compact mode — floating bottom sheet + 2-octave piano */
+@media (max-height: 540px), (max-width: 760px) {
+  .remap-view {
+    padding: 0.2rem max(0.75rem, env(safe-area-inset-right)) max(0.3rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+    gap: 0.25rem;
+  }
+
+  .remap-topbar {
+    padding: 0.15rem 0 0.3rem;
+    gap: 0.45rem;
+    flex-wrap: nowrap;
+  }
+
+  .slot-tabs {
+    display: none;
+  }
+
+  .mobile-slot-select {
+    display: inline-block;
+    appearance: none;
+    padding: 0.24rem 0.55rem;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--card);
+    color: var(--text);
+    font-size: 0.84rem;
+    font-weight: 700;
+  }
+
+  .remap-slots-group,
+  .remap-save-group {
+    gap: 0.45rem;
+  }
+
+  .layer-switch {
+    gap: 0.55rem;
+    padding-left: 0.45rem;
+  }
+
+  .layer-btn,
+  .dirty-badge,
+  .remap-save-group .btn-link,
+  .remap-save-group .btn-ui {
+    font-size: 0.82rem;
+  }
+
+  .remap-save-group .btn-ui {
+    padding: 0.28rem 0.6rem;
+  }
+
+  .remap-keyboard .key {
+    width: clamp(32px, min(6.6vw, 13.2vh), 58px);
+    height: clamp(32px, min(6.6vw, 13.2vh), 58px);
+    font-size: clamp(0.68rem, min(1.4vw, 2.5vh), 0.96rem);
+  }
+
+  .remap-keyboard .key.ctrl-key {
+    font-size: clamp(0.58rem, min(1.05vw, 1.9vh), 0.8rem);
+  }
+
+  .remap-dock {
+    height: 26px;
+    padding-top: 0.2rem;
+    gap: 0.25rem;
+  }
+
+  .remap-idle-hint {
+    font-size: 0.8rem;
+  }
+
+  .remap-dock.has-selection {
+    position: fixed;
+    left: max(0.5rem, env(safe-area-inset-left));
+    right: max(0.5rem, env(safe-area-inset-right));
+    bottom: max(0.35rem, env(safe-area-inset-bottom));
+    height: clamp(162px, 46vh, 215px);
+    max-width: none;
+    z-index: 35;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.14);
+    padding: 0.4rem 0.75rem 0.45rem;
+  }
+
+  .mobile-dock-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.14rem 0.45rem;
+  }
+
+  .dock-tabs-row {
+    height: 1.65rem;
+    gap: 0.45rem;
+  }
+
+  .dock-tabs {
+    gap: 0.9rem;
+  }
+
+  .dock-tab {
+    font-size: 0.88rem;
+    padding: 0.1rem 0;
+  }
+
+  .selected-key-badge {
+    height: 1.55rem;
+    min-width: 8.5rem;
+    font-size: 0.82rem;
+    padding: 0 0.5rem;
+  }
+
+  .dock-row-right .toggle-label {
+    font-size: 0.8rem;
+  }
+
+  .piano-header {
+    font-size: 0.8rem;
+  }
+
+  .btn-mini {
+    font-size: 0.78rem;
+    padding: 0.16rem 0.48rem;
+  }
+
+  .mini-piano {
+    min-height: 82px;
+    max-height: none;
+  }
+
+  .piano-key.white {
+    font-size: 0.7rem;
+    padding-bottom: 5px;
+  }
+
+  .piano-key.black {
+    font-size: 0.6rem;
+    padding-bottom: 6px;
+  }
+
+  .action-tile {
+    font-size: 0.8rem;
+    padding: 0.28rem 0.55rem;
+  }
+
+  .cc-row,
+  .row-tools-bar,
+  .power-select,
+  .cc-val-input {
+    font-size: 0.8rem;
+  }
 }

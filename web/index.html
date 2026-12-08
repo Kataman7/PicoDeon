@@ -2,13 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="description" content="PicoDeon Player is a browser-based keyboard instrument, key remapping studio, and firmware updater by Picokeebs.">
   <meta name="keywords" content="PicoDeon, virtual keyboard, MIDI accordion, key remapper, firmware updater, Picokeebs">
   <meta name="author" content="Picokeebs">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
   <meta name="theme-color" content="#f0f0f3">
   <meta name="application-name" content="PicoDeon Player">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
 
   <link rel="canonical" href="https://picodeon.fr/">
 
@@ -29,6 +32,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Quattrocento:wght@400;700&display=swap" rel="stylesheet">
   <link rel="icon" type="image/png" href="icon.png">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="manifest" href="manifest.json">
 </head>
 <body>
   <div id="landingScreen" class="landing-screen">
@@ -58,15 +63,19 @@
             <span id="navUpdateDot" class="nav-dot" title="Firmware update available"></span>
           </button>
         </nav>
-        <div id="headerConnBadge" class="header-conn-badge">
-          <span class="conn-dot"></span>
-          <span id="headerConnText">Offline</span>
+        <div class="header-right">
+          <button type="button" id="btnFullscreen" class="header-icon-btn hidden" title="Toggle Fullscreen" aria-label="Toggle Fullscreen">&#x26F6;</button>
+          <div id="headerConnBadge" class="header-conn-badge">
+            <span class="conn-dot"></span>
+            <span id="headerConnText">Offline</span>
+          </div>
         </div>
       </div>
     </header>
 
     <!-- PLAY VIEW -->
     <main id="playView" class="view-panel">
+      <button type="button" id="btnExitZen" class="zen-exit-btn" title="Show controls" aria-label="Show controls">&#x2715;</button>
       <div class="keyboard-stage">
         <section id="keyboard" class="keyboard"></section>
       </div>
@@ -134,6 +143,19 @@
 
         <label class="toggle-label"><input type="checkbox" id="solfegeToggle"><span>Solfège</span></label>
         <label class="toggle-label"><input type="checkbox" id="squareToggle"><span>Square</span></label>
+        <label class="toggle-label haptic-toggle hidden" id="hapticToggleWrap"><input type="checkbox" id="hapticToggle"><span>Haptic</span></label>
+        <button type="button" id="btnClosePlaySettings" class="btn-ui primary mobile-only-close">Done</button>
+      </div>
+
+      <div id="playMobileBar" class="play-mobile-bar">
+        <button type="button" id="btnMobileInstrument" class="btn-ui mobile-inst-btn">Accordion</button>
+        <div class="mobile-oct-stepper">
+          <button type="button" id="btnMobileOctDown" class="btn-mini">Oct −</button>
+          <span id="mobileOctVal" class="mobile-oct-val">0</span>
+          <button type="button" id="btnMobileOctUp" class="btn-mini">Oct +</button>
+        </div>
+        <button type="button" id="btnMobileSettings" class="btn-ui">Settings</button>
+        <button type="button" id="btnMobileZen" class="btn-ui" title="Zen full-screen keyboard">Zen</button>
       </div>
     </main>
 
@@ -142,6 +164,7 @@
       <div class="remap-topbar">
         <div class="remap-slots-group">
           <div id="remapSlotTabs" class="slot-tabs"></div>
+          <select id="remapSlotSelect" class="mobile-slot-select" title="Active Layout Slot"></select>
           <div class="layer-switch">
             <button type="button" class="layer-btn active" data-remap-layer="0">Base</button>
             <button type="button" class="layer-btn" data-remap-layer="1">Fn Layer</button>
@@ -150,6 +173,7 @@
         </div>
 
         <div class="remap-save-group">
+          <button type="button" id="btnRemapSwap" class="btn-ui" title="Tap another key to swap" disabled>Swap</button>
           <button type="button" id="btnRemapUndo" class="btn-link" title="Ctrl+Z">Undo</button>
           <button type="button" id="btnRemapRevert" class="btn-link">Revert</button>
           <span id="remapDirtyBadge" class="dirty-badge">Synced</span>
@@ -172,7 +196,10 @@
               <button type="button" class="dock-tab" data-dock-tab="row">Row Tools</button>
             </div>
             <span id="remapSelectedBadge" class="selected-key-badge"></span>
-            <label class="toggle-label"><input type="checkbox" id="remapAutoAdvance" checked><span>Auto-next key</span></label>
+            <div class="dock-row-right">
+              <label class="toggle-label"><input type="checkbox" id="remapAutoAdvance" checked><span>Auto-next key</span></label>
+              <button type="button" id="btnRemapCloseDock" class="btn-mini mobile-dock-close" title="Close editor" aria-label="Close editor">&#x2715;</button>
+            </div>
           </div>
 
           <div class="dock-panel" data-dock-panel="note">
@@ -228,8 +255,13 @@
 
     <!-- DEVICE & FIRMWARE VIEW -->
     <section id="deviceView" class="view-panel device-view hidden-view">
+      <div id="deviceMobileTabs" class="device-mobile-tabs" role="tablist">
+        <button type="button" class="dev-mobile-tab active" data-dev-tab="0" role="tab">Hardware</button>
+        <button type="button" class="dev-mobile-tab" data-dev-tab="1" role="tab">Update</button>
+        <button type="button" class="dev-mobile-tab" data-dev-tab="2" role="tab">Settings</button>
+      </div>
       <div class="device-grid">
-        <div class="dev-card">
+        <div class="dev-card mobile-card-active" data-dev-card="0">
           <h3>Hardware</h3>
           <div class="dev-kv">
             <span class="dev-label">Status</span>
@@ -244,10 +276,11 @@
           <div class="dev-actions">
             <button type="button" id="btnDevBootsel" class="btn-ui">Reboot to BOOTSEL (UF2)</button>
           </div>
+          <p id="iosMidiNotice" class="ios-midi-notice hidden">Web MIDI is unavailable in this browser (e.g. Safari on iOS). USB connection and firmware updates require Chrome or Edge on desktop or Android.</p>
           <p class="recovery-steps">First-time migration from QMK: hold top-left key <code>[0,0]</code> while plugging USB and drag <code>picodeon-factory-v*.uf2</code> (from <a href="https://github.com/Kataman7/PicoDeon/releases/latest" target="_blank" rel="noopener">GitHub Releases</a>) onto <code>RPI-RP2</code>.</p>
         </div>
 
-        <div class="dev-card">
+        <div class="dev-card" data-dev-card="1">
           <h3>Firmware Update</h3>
           <div class="dev-kv">
             <span class="dev-label">Latest Online</span>
@@ -282,7 +315,7 @@
           </details>
         </div>
 
-        <div class="dev-card">
+        <div class="dev-card" data-dev-card="2">
           <h3>Hardware Settings</h3>
           <div class="cfg-grid">
             <div class="cfg-field">
