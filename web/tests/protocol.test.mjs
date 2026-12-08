@@ -22,11 +22,13 @@ import {
 } from '../js/protocol.js';
 import {
   ACT,
+  ACTION_META,
   MATRIX_KEYS,
   SLOT_NAMES,
   autoFillRow,
   createCSystemTemplate,
   createDefaultSlots,
+  formatKeyLabel,
   getSlotName,
   mirrorLayer,
   transposeLayer
@@ -176,4 +178,38 @@ test('Client-side SLOT_NAMES and getSlotName provide fixed 7-slot labels', () =>
     assert.equal(getSlotName(i), SLOT_NAMES[i]);
   }
   assert.equal(getSlotName(9), 'Slot 10');
+});
+
+test('ACTION_META covers all ACT values and formatKeyLabel renders every default slot cleanly', () => {
+  for (const actVal of Object.values(ACT)) {
+    assert.ok(ACTION_META[actVal], `Missing ACTION_META entry for action ${actVal}`);
+    assert.equal(typeof ACTION_META[actVal].short, 'string');
+    assert.equal(typeof ACTION_META[actVal].label, 'string');
+  }
+
+  assert.equal(formatKeyLabel({ type: ACT.NONE, param1: 0, param2: 0 }), '');
+  assert.equal(formatKeyLabel({ type: ACT.OCTAVE_DOWN, param1: 0, param2: 0 }), 'OCT\u2212');
+  assert.equal(formatKeyLabel({ type: ACT.OCTAVE_UP, param1: 0, param2: 0 }), 'OCT+');
+  assert.equal(formatKeyLabel({ type: ACT.FN, param1: 0, param2: 0 }), 'Fn');
+  assert.equal(formatKeyLabel({ type: ACT.SLOT_SET, param1: 0, param2: 0 }), 'S1');
+  assert.equal(formatKeyLabel({ type: ACT.MIDI_CC, param1: 64, param2: 127 }), 'CC64');
+  assert.equal(formatKeyLabel({ type: ACT.BOOTLOADER, param1: 0, param2: 0 }), 'BOOT');
+  assert.equal(formatKeyLabel({ type: 255, param1: 0, param2: 0 }), '?');
+
+  const slots = createDefaultSlots();
+  for (const slot of slots) {
+    for (const layer of slot.layers) {
+      assert.equal(layer.length, MATRIX_KEYS);
+      for (const entry of layer) {
+        for (const opts of [
+          { solfege: false, semitoneShift: 0, includeOctave: false },
+          { solfege: true, semitoneShift: 12, includeOctave: true }
+        ]) {
+          const lbl = formatKeyLabel(entry, opts);
+          assert.equal(typeof lbl, 'string');
+          assert.notEqual(lbl, '?');
+        }
+      }
+    }
+  }
 });

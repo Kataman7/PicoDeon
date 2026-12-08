@@ -237,6 +237,7 @@ export function createKeyboardView(containerEl, options = {}) {
   }
 
   function clearAllHighlights() {
+    activePointers.clear();
     activeCounts.fill(0);
     for (let i = 0; i < MATRIX_KEYS; i++) {
       keyEls[i]?.classList.remove('active');
@@ -249,11 +250,26 @@ export function createKeyboardView(containerEl, options = {}) {
     const keyIdxAtPoint = (x, y) => {
       const el = document.elementFromPoint(x, y);
       const key = el?.closest('.key');
-      if (!key || key.dataset.keyIdx === undefined || key.classList.contains('passive-key')) return null;
+      if (!key || !containerEl.contains(key) || key.dataset.keyIdx === undefined || key.classList.contains('passive-key')) return null;
       return parseInt(key.dataset.keyIdx, 10);
     };
 
+    const endPointer = (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      const prevIdx = activePointers.get(e.pointerId);
+      if (prevIdx !== null) cbs.onKeyUp?.(prevIdx, `ptr:${e.pointerId}`);
+      activePointers.delete(e.pointerId);
+    };
+
+    const releaseAllPointers = () => {
+      for (const [pointerId, prevIdx] of activePointers.entries()) {
+        if (prevIdx !== null) cbs.onKeyUp?.(prevIdx, `ptr:${pointerId}`);
+      }
+      activePointers.clear();
+    };
+
     stage.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.preventDefault();
       const idx = keyIdxAtPoint(e.clientX, e.clientY);
       activePointers.set(e.pointerId, idx);
@@ -264,6 +280,10 @@ export function createKeyboardView(containerEl, options = {}) {
 
     document.addEventListener('pointermove', (e) => {
       if (!activePointers.has(e.pointerId)) return;
+      if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) {
+        endPointer(e);
+        return;
+      }
       e.preventDefault();
       const prevIdx = activePointers.get(e.pointerId);
       const nextIdx = keyIdxAtPoint(e.clientX, e.clientY);
@@ -274,15 +294,9 @@ export function createKeyboardView(containerEl, options = {}) {
       }
     });
 
-    const endPointer = (e) => {
-      if (!activePointers.has(e.pointerId)) return;
-      const prevIdx = activePointers.get(e.pointerId);
-      if (prevIdx !== null) cbs.onKeyUp?.(prevIdx, `ptr:${e.pointerId}`);
-      activePointers.delete(e.pointerId);
-    };
-
     document.addEventListener('pointerup', endPointer);
     document.addEventListener('pointercancel', endPointer);
+    window.addEventListener('blur', releaseAllPointers);
   }
 
   return {

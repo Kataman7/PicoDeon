@@ -32,6 +32,21 @@ export const ACT = {
   BOOTLOADER: 11
 };
 
+export const ACTION_META = {
+  [ACT.NONE]: { short: '', label: 'Empty' },
+  [ACT.NOTE]: { short: 'Note', label: 'MIDI Note' },
+  [ACT.OCTAVE_DOWN]: { short: 'OCT\u2212', label: 'Octave Down' },
+  [ACT.OCTAVE_UP]: { short: 'OCT+', label: 'Octave Up' },
+  [ACT.TRANSPOSE_DOWN]: { short: 'TR\u2212', label: 'Transpose Down' },
+  [ACT.TRANSPOSE_UP]: { short: 'TR+', label: 'Transpose Up' },
+  [ACT.TRANSPOSE_RESET]: { short: 'TR0', label: 'Transpose Reset' },
+  [ACT.FN]: { short: 'Fn', label: 'Fn Hold' },
+  [ACT.SLOT_SET]: { short: 'Slot', label: 'Select Slot' },
+  [ACT.SLOT_NEXT]: { short: 'Next', label: 'Next Slot' },
+  [ACT.MIDI_CC]: { short: 'CC', label: 'MIDI CC' },
+  [ACT.BOOTLOADER]: { short: 'BOOT', label: 'Bootloader' }
+};
+
 export const NOTE_NAMES_EN = ['C', 'D\u266D', 'D', 'E\u266D', 'E', 'F', 'F\u266F', 'G', 'A\u266D', 'A', 'B\u266D', 'B'];
 export const NOTE_NAMES_SOLFEGE = ['Do', 'R\u00E9\u266D', 'R\u00E9', 'Mi\u266D', 'Mi', 'Fa', 'Fa\u266F', 'Sol', 'La\u266D', 'La', 'Si\u266D', 'Si'];
 export const BLACK_SEMITONES = new Set([1, 3, 6, 8, 10]);

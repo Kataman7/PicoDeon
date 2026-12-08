@@ -178,8 +178,35 @@ function handleVirtualKeyDown(keyIdx, pointerKey) {
     playKeyboard.highlightKeyOn(keyIdx);
     return;
   }
+  if (entry.type === ACT.TRANSPOSE_DOWN) {
+    state.deviceTranspose = Math.max(-12, state.deviceTranspose - 1);
+    updatePlayKeyboardView();
+    playKeyboard.highlightKeyOn(keyIdx);
+    return;
+  }
+  if (entry.type === ACT.TRANSPOSE_UP) {
+    state.deviceTranspose = Math.min(12, state.deviceTranspose + 1);
+    updatePlayKeyboardView();
+    playKeyboard.highlightKeyOn(keyIdx);
+    return;
+  }
+  if (entry.type === ACT.TRANSPOSE_RESET) {
+    state.deviceTranspose = 0;
+    updatePlayKeyboardView();
+    playKeyboard.highlightKeyOn(keyIdx);
+    return;
+  }
   if (entry.type === ACT.SLOT_SET) {
     setActiveSlotFromUI(entry.param1);
+    return;
+  }
+  if (entry.type === ACT.SLOT_NEXT) {
+    setActiveSlotFromUI((state.activeSlot + 1) % state.slots.length);
+    return;
+  }
+  if (entry.type === ACT.MIDI_CC) {
+    audio.sendCC(entry.param1, entry.param2);
+    playKeyboard.highlightKeyOn(keyIdx);
     return;
   }
   if (entry.type === ACT.NOTE) {
@@ -193,9 +220,8 @@ function handleVirtualKeyDown(keyIdx, pointerKey) {
 
 function handleVirtualKeyUp(keyIdx, pointerKey) {
   const entry = currentPlayLayerEntries()[keyIdx];
-  if (entry?.type === ACT.OCTAVE_DOWN || entry?.type === ACT.OCTAVE_UP) {
-    playKeyboard.highlightKeyOff(keyIdx);
-    return;
+  if (entry?.type === ACT.MIDI_CC) {
+    audio.sendCC(entry.param1, 0);
   }
   const mapKey = `${keyIdx}:${pointerKey}`;
   const voiceKey = activeVirtualKeys.get(mapKey);
@@ -386,7 +412,9 @@ async function reconnectAfterReboot() {
 async function setActiveSlotFromUI(slotIdx) {
   if (slotIdx < 0 || slotIdx >= state.slots.length) return;
   activeHardwareKeys.clear();
+  activeVirtualKeys.clear();
   audio.allNotesOff();
+  playKeyboard.clearAllHighlights();
   state.activeSlot = slotIdx;
   renderPlaySlotSelector();
   updatePlayKeyboardView();
