@@ -794,6 +794,11 @@ function init() {
   els.btnClosePlaySettings?.addEventListener('click', () => {
     els.playControlsBar?.classList.remove('mobile-open');
   });
+  document.addEventListener('pointerdown', (e) => {
+    if (!els.playControlsBar?.classList.contains('mobile-open')) return;
+    if (els.playControlsBar.contains(e.target) || els.btnMobileSettings?.contains(e.target)) return;
+    els.playControlsBar.classList.remove('mobile-open');
+  });
   els.btnMobileZen?.addEventListener('click', () => {
     els.playControlsBar?.classList.remove('mobile-open');
     document.body.classList.add('play-zen');

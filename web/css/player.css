@@ -705,24 +705,32 @@ body.playing .play-controls-bar {
   }
 
   .header-midi-select {
-    max-width: 125px;
-    padding: 0.2rem 0.45rem;
-    font-size: 0.8rem;
+    max-width: 135px;
+    min-height: 32px;
+    padding: 0.25rem 0.55rem;
+    font-size: 0.86rem;
   }
 
   .nav-tabs {
-    gap: 1.4rem;
+    gap: 1.5rem;
   }
 
   .nav-tab {
-    font-size: 0.95rem;
-    padding: 0.16rem 0.1rem;
+    font-size: 1.02rem;
+    padding: 0.22rem 0.25rem;
   }
 
   .header-icon-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    width: 34px;
+    height: 34px;
+  }
+
+  .header-icon-btn svg {
+    width: 17px;
+    height: 17px;
   }
 
   .keyboard-stage {
@@ -740,9 +748,9 @@ body.playing .play-controls-bar {
   }
 
   .key {
-    width: calc(min(7.0vw, 15.0vh) * var(--key-scale));
-    height: calc(min(7.0vw, 15.0vh) * var(--key-scale));
-    font-size: calc(min(1.85vw, 3.8vh) * var(--key-scale));
+    width: calc(min(7.0vw, 14.6vh) * var(--key-scale));
+    height: calc(min(7.0vw, 14.6vh) * var(--key-scale));
+    font-size: calc(min(1.85vw, 3.7vh) * var(--key-scale));
   }
 
   .key.ctrl-key {
@@ -754,13 +762,25 @@ body.playing .play-controls-bar {
     align-items: center;
     justify-content: center;
     gap: 0.65rem;
-    height: calc(40px + env(safe-area-inset-bottom));
-    padding: 0.2rem max(0.75rem, env(safe-area-inset-right)) max(0.25rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+    height: calc(48px + env(safe-area-inset-bottom));
+    padding: 0.25rem max(0.75rem, env(safe-area-inset-right)) max(0.3rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
     flex-shrink: 0;
   }
 
+  .play-mobile-bar .btn-ui {
+    min-height: 36px;
+    padding: 0.35rem 0.85rem;
+    font-size: 0.94rem;
+  }
+
+  .play-mobile-bar .btn-mini {
+    min-height: 34px;
+    padding: 0.28rem 0.65rem;
+    font-size: 0.88rem;
+  }
+
   .mobile-inst-btn {
-    max-width: 190px;
+    max-width: 195px;
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -768,13 +788,13 @@ body.playing .play-controls-bar {
   .mobile-oct-stepper {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.4rem;
   }
 
   .mobile-oct-val {
-    min-width: 1.5rem;
+    min-width: 1.6rem;
     text-align: center;
-    font-size: 0.88rem;
+    font-size: 0.96rem;
     font-weight: 700;
   }
 
@@ -783,11 +803,10 @@ body.playing .play-controls-bar {
   }
 
   .play-controls-bar.mobile-open {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: center;
-    gap: 0.55rem 0.9rem;
+    gap: 0.65rem 0.9rem;
     position: fixed;
     left: 0;
     right: 0;
@@ -805,12 +824,106 @@ body.playing .play-controls-bar {
     border-top: 1px solid var(--border);
     border-radius: 16px 16px 0 0;
     box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.14);
-    padding: 0.8rem max(1rem, env(safe-area-inset-right)) max(0.8rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    padding: 0.9rem max(1.1rem, env(safe-area-inset-right)) max(0.9rem, env(safe-area-inset-bottom)) max(1.1rem, env(safe-area-inset-left));
   }
 
-  .play-controls-bar.mobile-open .control-group,
-  .play-controls-bar.mobile-open .size-row {
+  .play-controls-bar.mobile-open .control-group {
+    width: 100%;
     max-width: 100%;
+    align-items: stretch;
+  }
+
+  .play-controls-bar.mobile-open .instrument-row {
+    justify-content: space-between;
+    min-height: 38px;
+    align-items: center;
+    padding: 0 0.25rem;
+  }
+
+  .play-controls-bar.mobile-open .instrument-label {
+    font-size: 1.02rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .play-controls-bar.mobile-open .btn-link {
+    font-size: 0.94rem;
+    padding: 0.25rem 0.35rem;
+  }
+
+  .play-controls-bar.mobile-open .control-group select {
+    width: 100%;
+    max-width: none;
+    min-height: 38px;
+    font-size: 0.94rem;
+    padding: 0.38rem 0.7rem;
+  }
+
+  .play-controls-bar.mobile-open .size-row {
+    width: 100%;
+    max-width: 100%;
+    gap: 0.4rem;
+    min-height: 38px;
+  }
+
+  .play-controls-bar.mobile-open .size-row label {
+    font-size: 0.9rem;
+    min-width: 3.4rem;
+  }
+
+  .play-controls-bar.mobile-open .size-row input[type="range"] {
+    flex: 1;
+    width: auto;
+    min-width: 60px;
+    height: 6px;
+    border-radius: 99px;
+  }
+
+  .play-controls-bar.mobile-open .size-row input[type="range"]::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+    border: 2px solid var(--card);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+  }
+
+  .play-controls-bar.mobile-open .size-row input[type="range"]::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid var(--card);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+  }
+
+  .play-controls-bar.mobile-open .size-input {
+    width: 2.8rem;
+    min-height: 32px;
+    font-size: 0.9rem;
+  }
+
+  .play-controls-bar.mobile-open .size-reset {
+    min-width: 30px;
+    min-height: 32px;
+    font-size: 1.2rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .play-controls-bar.mobile-open .toggle-label {
+    min-height: 38px;
+    padding: 0.35rem 0.7rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    justify-content: center;
+    font-size: 0.94rem;
+    gap: 0.5rem;
+  }
+
+  .play-controls-bar.mobile-open .toggle-label input[type="checkbox"] {
+    width: 19px;
+    height: 19px;
   }
 
   .play-controls-bar.mobile-open .control-divider {
@@ -819,6 +932,12 @@ body.playing .play-controls-bar {
 
   .play-controls-bar.mobile-open .mobile-only-close {
     display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 40px;
+    font-size: 1rem;
+    grid-column: -2 / -1;
   }
 
   body.play-zen .app-header,
@@ -877,5 +996,26 @@ body.playing .play-controls-bar {
   .instrument-tile {
     padding: 0.65rem;
     font-size: 0.9rem;
+  }
+}
+
+@media (max-width: 700px) {
+  .play-controls-bar.mobile-open {
+    gap: 0.5rem 0.55rem;
+    padding: 0.75rem max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+  }
+
+  .play-controls-bar.mobile-open .size-row label {
+    min-width: 2.8rem;
+    font-size: 0.84rem;
+  }
+
+  .play-controls-bar.mobile-open .size-row input[type="range"] {
+    min-width: 44px;
+  }
+
+  .play-controls-bar.mobile-open .size-input {
+    width: 2.5rem;
+    font-size: 0.84rem;
   }
 }
