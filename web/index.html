@@ -245,6 +245,7 @@
           <div class="dock-tabs-row">
             <div class="dock-tabs">
               <button type="button" class="dock-tab active" data-dock-tab="note">Note</button>
+              <button type="button" class="dock-tab" data-dock-tab="chord">Chord</button>
               <button type="button" class="dock-tab" data-dock-tab="action">Action</button>
               <button type="button" class="dock-tab" data-dock-tab="row">Row Tools</button>
             </div>
@@ -265,6 +266,20 @@
               </div>
             </div>
             <div id="remapPianoKeys" class="mini-piano"></div>
+          </div>
+
+          <div class="dock-panel hidden" data-dock-panel="chord">
+            <div class="chord-header">
+              <div id="remapChordPresets" class="chord-presets"></div>
+              <div class="piano-oct-ctrl chord-header-right">
+                <button type="button" id="btnChordPreview" class="btn-mini" title="Preview chord">&#x25B6;</button>
+                <button type="button" id="btnChordClear" class="btn-mini danger" title="Clear chord">Clear</button>
+                <button type="button" id="btnChordOctDown" class="btn-mini">◀ Oct</button>
+                <span id="remapChordOctLabel">C3 – C5</span>
+                <button type="button" id="btnChordOctUp" class="btn-mini">Oct ▶</button>
+              </div>
+            </div>
+            <div id="remapChordPianoKeys" class="mini-piano"></div>
           </div>
 
           <div class="dock-panel hidden" data-dock-panel="action">

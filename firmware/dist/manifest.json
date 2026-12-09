@@ -1,15 +1,15 @@
 {
-  "version": "2.3.0",
+  "version": "2.4.0",
   "major": 2,
-  "minor": 3,
+  "minor": 4,
   "patch": 0,
-  "protocol_version": 1,
+  "protocol_version": 2,
   "hw_rev": 1,
-  "file": "picodeon-app-v2.3.0.bin",
-  "factory_uf2": "picodeon-factory-v2.3.0.uf2",
-  "size": 25948,
-  "crc32": "0xbc402243",
-  "crc32_u32": 3158319683,
+  "file": "picodeon-app-v2.4.0.bin",
+  "factory_uf2": "picodeon-factory-v2.4.0.uf2",
+  "size": 27184,
+  "crc32": "0x370e9c5c",
+  "crc32_u32": 923704412,
   "bootloader_size": 6720,
-  "notes": "Native RP2040 low-latency firmware (zero QMK, matrix telemetry, 7-slot remapping, Dual-Bank OTA)"
+  "notes": "Native RP2040 low-latency firmware (zero QMK, Stradella & custom chords, 8-slot remapping, Dual-Bank OTA)"
 }

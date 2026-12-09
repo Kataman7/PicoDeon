@@ -137,7 +137,7 @@ def main():
         "crc32": f"0x{crc32_val:08x}",
         "crc32_u32": crc32_val,
         "bootloader_size": len(boot_bytes),
-        "notes": "Native RP2040 low-latency firmware (zero QMK, matrix telemetry, 7-slot remapping, Dual-Bank OTA)",
+        "notes": "Native RP2040 low-latency firmware (zero QMK, Stradella & custom chords, 8-slot remapping, Dual-Bank OTA)",
     }
     with open(manifest_path, "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2)

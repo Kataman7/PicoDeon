@@ -9,10 +9,11 @@
 
 int main(void) {
     /* Verify struct sizes */
-    assert(NUM_SLOTS == 7u);
+    assert(NUM_SLOTS == 8u);
     assert(sizeof(key_entry_t) == 3);
     assert(sizeof(slot_keymap_t) == 2 * 60 * 3); /* 360 */
-    assert(sizeof(slot_keymap_t) * NUM_SLOTS < 4096u);
+    assert(sizeof(custom_chord_t) == 5);
+    assert(sizeof(picodeon_config_t) < 4096u);
     assert(sizeof(device_settings_t) == 8);
     assert(sizeof(ota_meta_t) == 24);
 
@@ -73,8 +74,21 @@ int main(void) {
     assert(keymap_get_entry(0, 0, 1)->type == ACT_NOTE);
     assert(keymap_get_entry(0, 0, 1)->param1 == 55u);
 
-    /* Blank custom slots (4, 5, 6): musical keys empty, controls & Fn slot switching preserved */
-    for (uint8_t s = 4; s < NUM_SLOTS; s++) {
+    /* Stradella (slot 4): Pigini 5-row 60-bass centered at C on column 5 */
+    assert(keymap_get_entry(4, 0, 0 * MATRIX_COLS + 5)->type == ACT_NOTE);
+    assert(keymap_get_entry(4, 0, 0 * MATRIX_COLS + 5)->param1 == 40u); /* E2 counterbass */
+    assert(keymap_get_entry(4, 0, 1 * MATRIX_COLS + 5)->type == ACT_NOTE);
+    assert(keymap_get_entry(4, 0, 1 * MATRIX_COLS + 5)->param1 == 36u); /* C2 bass */
+    assert(keymap_get_entry(4, 0, 2 * MATRIX_COLS + 5)->type == ACT_CHORD);
+    assert(keymap_get_entry(4, 0, 2 * MATRIX_COLS + 5)->param1 == 48u);
+    assert(keymap_get_entry(4, 0, 2 * MATRIX_COLS + 5)->param2 == CHORD_STRADELLA_MAJ);
+    assert(keymap_get_entry(4, 0, 3 * MATRIX_COLS + 5)->type == ACT_CHORD);
+    assert(keymap_get_entry(4, 0, 3 * MATRIX_COLS + 5)->param2 == CHORD_STRADELLA_MIN);
+    assert(keymap_get_entry(4, 0, 4 * MATRIX_COLS + 5)->type == ACT_CHORD);
+    assert(keymap_get_entry(4, 0, 4 * MATRIX_COLS + 5)->param2 == CHORD_STRADELLA_7);
+
+    /* Blank custom slots (5, 6, 7): musical keys empty, controls & Fn slot switching preserved */
+    for (uint8_t s = 5; s < NUM_SLOTS; s++) {
         assert(keymap_get_entry(s, 0, 0)->type == ACT_OCTAVE_DOWN);
         assert(keymap_get_entry(s, 0, 24)->type == ACT_OCTAVE_UP);
         assert(keymap_get_entry(s, 0, 48)->type == ACT_FN);
@@ -92,9 +106,9 @@ int main(void) {
     assert(keymap_set_entry(NUM_SLOTS, 0, 0, (key_entry_t){ ACT_NOTE, 60, 0 }) == false);
     assert(keymap_set_entry(0, NUM_LAYERS, 0, (key_entry_t){ ACT_NOTE, 60, 0 }) == false);
     assert(keymap_set_entry(0, 0, MATRIX_KEYS, (key_entry_t){ ACT_NOTE, 60, 0 }) == false);
-    assert(keymap_set_entry(4, 0, 1, (key_entry_t){ ACT_NOTE, 200, 99 }) == true);
-    assert(keymap_get_entry(4, 0, 1)->param1 == 127u);
-    assert(keymap_get_entry(4, 0, 1)->param2 == 0u);
+    assert(keymap_set_entry(5, 0, 1, (key_entry_t){ ACT_NOTE, 200, 99 }) == true);
+    assert(keymap_get_entry(5, 0, 1)->param1 == 127u);
+    assert(keymap_get_entry(5, 0, 1)->param2 == 0u);
 
     device_settings_t bad_cfg = {
         .midi_channel = 20,
@@ -134,6 +148,33 @@ int main(void) {
     assert(keymap_get_entry(6, 1, 10)->type == ACT_MIDI_CC);
     assert(keymap_get_entry(6, 1, 10)->param1 == 127u);
     assert(keymap_get_entry(6, 1, 10)->param2 == 127u);
+
+    /* Chord resolution: stacked, Pigini 1-octave folded Stradella, and custom table */
+    uint8_t chord_notes[CHORD_MAX_NOTES];
+    uint8_t chord_cnt = keymap_resolve_chord(48u, CHORD_MAJ, 0, 0, chord_notes);
+    assert(chord_cnt == 3u && chord_notes[0] == 48u && chord_notes[1] == 52u && chord_notes[2] == 55u);
+
+    /* G3 (55) Stradella Major -> G3 (55), B3 (59), D3 (50) */
+    chord_cnt = keymap_resolve_chord(55u, CHORD_STRADELLA_MAJ, 0, 0, chord_notes);
+    assert(chord_cnt == 3u && chord_notes[0] == 55u && chord_notes[1] == 59u && chord_notes[2] == 50u);
+
+    /* G3 (55) Stradella 7th (no 5th) -> G3 (55), B3 (59), F3 (53) */
+    chord_cnt = keymap_resolve_chord(55u, CHORD_STRADELLA_7, 0, 0, chord_notes);
+    assert(chord_cnt == 3u && chord_notes[0] == 55u && chord_notes[1] == 59u && chord_notes[2] == 53u);
+
+    custom_chord_t custom_tbl[MAX_CUSTOM_CHORDS];
+    memset(custom_tbl, 0, sizeof(custom_tbl));
+    custom_tbl[0].offsets[0] = 7;
+    custom_tbl[0].offsets[1] = 14;
+    custom_tbl[0].offsets[2] = 40; /* clamped to 24 during sanitization */
+    assert(keymap_set_custom_chords(custom_tbl) == true);
+    assert(g_config.custom_chords[0].offsets[2] == 24);
+    chord_cnt = keymap_resolve_chord(48u, CHORD_CUSTOM_BASE, 1, 0, chord_notes);
+    assert(chord_cnt == 4u && chord_notes[0] == 60u && chord_notes[1] == 67u && chord_notes[2] == 74u && chord_notes[3] == 84u);
+
+    key_entry_t bad_chord = { ACT_CHORD, 200u, 200u };
+    keymap_sanitize_entry(&bad_chord);
+    assert(bad_chord.type == ACT_CHORD && bad_chord.param1 == 127u && bad_chord.param2 == CHORD_MAJ);
 
     printf("test_common passed! crc32=0x%08X crc8=0x%02X\n", c32, c8);
     return 0;

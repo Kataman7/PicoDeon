@@ -12,9 +12,11 @@ import {
   crc8,
   decode7Bit,
   encode7Bit,
+  encodeChordsPayload,
   encodeLayerPayload,
   encodeSettingsPayload,
   inspectFirmwareBinary,
+  parseChordsResponse,
   parseInfoResponse,
   parseLayerResponse,
   parseSettingsResponse,
@@ -23,14 +25,22 @@ import {
 import {
   ACT,
   ACTION_META,
+  CHORD_CUSTOM_BASE,
+  CHORD_PRESET,
+  MATRIX_COLS,
   MATRIX_KEYS,
   SLOT_NAMES,
   autoFillRow,
   createCSystemTemplate,
   createDefaultSlots,
+  createEmptyCustomChords,
+  createStradellaTemplate,
+  formatChordParts,
   formatKeyLabel,
   getSlotName,
+  matchBuiltInChord,
   mirrorLayer,
+  resolveChordNotes,
   transposeLayer
 } from '../js/notes.js';
 
@@ -90,13 +100,14 @@ test('Layer and settings encode/decode round-trip', () => {
   assert.equal(cSys.layers[0][0].type, ACT.OCTAVE_DOWN);
   assert.equal(cSys.layers[0][24].type, ACT.OCTAVE_UP);
   assert.equal(cSys.layers[0][48].type, ACT.FN);
-  assert.equal(slots.length, 7);
-  assert.equal(slots[4].name, 'Custom 1');
-  assert.equal(slots[5].name, 'Custom 2');
-  assert.equal(slots[6].name, 'Custom 3');
-  assert.equal(slots[4].layers[0][1].type, ACT.NONE);
-  assert.equal(slots[6].layers[0][1].type, ACT.NONE);
-  assert.equal(slots[4].layers[0][0].type, ACT.OCTAVE_DOWN);
+  assert.equal(slots.length, 8);
+  assert.equal(slots[4].name, 'Stradella');
+  assert.equal(slots[5].name, 'Custom 1');
+  assert.equal(slots[6].name, 'Custom 2');
+  assert.equal(slots[7].name, 'Custom 3');
+  assert.equal(slots[5].layers[0][1].type, ACT.NONE);
+  assert.equal(slots[7].layers[0][1].type, ACT.NONE);
+  assert.equal(slots[5].layers[0][0].type, ACT.OCTAVE_DOWN);
 
   const layerBytes = encodeLayerPayload(1, 0, cSys.layers[0]);
   const parsedLayer = parseLayerResponse(layerBytes);
@@ -147,8 +158,8 @@ test('Inspect compiled RP2040 app binary matches manifest.json', () => {
   assert.equal(inspected.version, manifest.version);
   assert.equal(inspected.size, manifest.size);
   assert.equal(inspected.crc32, manifest.crc32_u32);
-  assert.equal(compareSemver('2.3.1', manifest.version), 1);
-  assert.equal(compareSemver('2.3.0', manifest.version), 0);
+  assert.equal(compareSemver('9.0.0', manifest.version), 1);
+  assert.equal(compareSemver(manifest.version, manifest.version), 0);
   assert.equal(compareSemver('2.2.0', manifest.version), -1);
 });
 
@@ -164,20 +175,73 @@ test('Info response parser decodes 20-byte device info payload', () => {
   assert.equal(info.uid, 'E6614103E3112233');
 });
 
-test('Client-side SLOT_NAMES and getSlotName provide fixed 7-slot labels', () => {
+test('Client-side SLOT_NAMES and getSlotName provide 8-slot and legacy 7-slot labels', () => {
   assert.deepEqual(SLOT_NAMES, [
     'C-System',
     'B-System',
     'Isomorphic',
     'Chromatic',
+    'Stradella',
     'Custom 1',
     'Custom 2',
     'Custom 3'
   ]);
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 8; i++) {
     assert.equal(getSlotName(i), SLOT_NAMES[i]);
   }
+  assert.equal(getSlotName(4, 7), 'Custom 1');
   assert.equal(getSlotName(9), 'Layout 10');
+});
+
+test('Chords codec, Stradella template, chord resolution, and built-in matching match firmware', () => {
+  const table = createEmptyCustomChords();
+  table[0] = [7, 14, -12, 24, 0];
+  table[31] = [-24, 4, 7, 11, 14];
+  const encoded = encodeChordsPayload(table);
+  assert.equal(encoded.length, 32 * 5);
+  const decoded = parseChordsResponse(encoded);
+  assert.deepEqual(decoded[0], [7, 14, -12, 24, 0]);
+  assert.deepEqual(decoded[31], [-24, 4, 7, 11, 14]);
+
+  const stradella = createStradellaTemplate();
+  assert.equal(stradella.name, 'Stradella');
+  const base = stradella.layers[0];
+  assert.equal(base[0 * MATRIX_COLS + 5].type, ACT.NOTE);
+  assert.equal(base[0 * MATRIX_COLS + 5].param1, 40); // E2 counterbass
+  assert.equal(base[1 * MATRIX_COLS + 5].param1, 36); // C2 bass
+  assert.deepEqual(base[2 * MATRIX_COLS + 5], { type: ACT.CHORD, param1: 48, param2: CHORD_PRESET.STRADELLA_MAJ });
+  assert.deepEqual(base[3 * MATRIX_COLS + 5], { type: ACT.CHORD, param1: 48, param2: CHORD_PRESET.STRADELLA_MIN });
+  assert.deepEqual(base[4 * MATRIX_COLS + 5], { type: ACT.CHORD, param1: 48, param2: CHORD_PRESET.STRADELLA_7 });
+
+  assert.deepEqual(resolveChordNotes({ type: ACT.CHORD, param1: 48, param2: CHORD_PRESET.MAJ }), [48, 52, 55]);
+  assert.deepEqual(resolveChordNotes({ type: ACT.CHORD, param1: 55, param2: CHORD_PRESET.STRADELLA_MAJ }), [55, 59, 50]);
+  assert.deepEqual(resolveChordNotes({ type: ACT.CHORD, param1: 55, param2: CHORD_PRESET.STRADELLA_7 }), [55, 59, 53]);
+  assert.deepEqual(resolveChordNotes({ type: ACT.CHORD, param1: 48, param2: CHORD_CUSTOM_BASE }, table, 12), [60, 67, 74, 48, 84]);
+
+  assert.deepEqual(matchBuiltInChord([48, 52, 55, 59]), { root: 48, presetId: CHORD_PRESET.MAJ7 });
+  assert.equal(matchBuiltInChord([48, 55, 62]), null);
+
+  assert.equal(formatKeyLabel({ type: ACT.CHORD, param1: 48, param2: CHORD_PRESET.STRADELLA_MAJ }), 'CM');
+  assert.equal(formatKeyLabel({ type: ACT.CHORD, param1: 48, param2: CHORD_PRESET.STRADELLA_MIN }), 'Cm');
+  assert.equal(formatKeyLabel({ type: ACT.CHORD, param1: 48, param2: CHORD_PRESET.STRADELLA_7 }), 'C7');
+  assert.equal(formatKeyLabel({ type: ACT.CHORD, param1: 48, param2: CHORD_PRESET.MAJ7 }), 'CM7');
+  assert.equal(formatKeyLabel({ type: ACT.CHORD, param1: 48, param2: CHORD_PRESET.STRADELLA_MAJ }, { solfege: true }), 'DoM');
+  assert.equal(formatKeyLabel({ type: ACT.CHORD, param1: 48, param2: CHORD_PRESET.STRADELLA_MIN }, { solfege: true }), 'Dom');
+  assert.equal(formatKeyLabel({ type: ACT.CHORD, param1: 48, param2: CHORD_PRESET.STRADELLA_7 }, { solfege: true }), 'Do7');
+  assert.equal(formatKeyLabel({ type: ACT.CHORD, param1: 48, param2: CHORD_PRESET.MAJ7 }, { solfege: true }), 'DoM7');
+
+  assert.deepEqual(formatChordParts({ type: ACT.CHORD, param1: 48, param2: CHORD_PRESET.STRADELLA_MAJ }, null, { solfege: true }), {
+    root: 'Do', quality: 'M', rootMidi: 48, isCustom: false
+  });
+  assert.deepEqual(formatChordParts({ type: ACT.CHORD, param1: 48, param2: CHORD_PRESET.MIN }), {
+    root: 'C', quality: 'm', rootMidi: 48, isCustom: false
+  });
+  assert.deepEqual(formatChordParts({ type: ACT.CHORD, param1: 49, param2: CHORD_PRESET.MAJ7 }, null, { solfege: true }), {
+    root: 'R\u00E9\u266D', quality: 'M7', rootMidi: 49, isCustom: false
+  });
+  assert.deepEqual(formatChordParts({ type: ACT.CHORD, param1: 48, param2: CHORD_CUSTOM_BASE }, table, { solfege: true }), {
+    root: 'Do', quality: '*', rootMidi: 48, isCustom: true
+  });
 });
 
 test('ACTION_META covers all ACT values and formatKeyLabel renders every default slot cleanly', () => {

@@ -9,7 +9,7 @@
 #include "pico/stdlib.h"
 
 #define CONFIG_RECORD_MAGIC   0x50444346u /* "PDCF" */
-#define CONFIG_FORMAT_VERSION 4u
+#define CONFIG_FORMAT_VERSION 5u
 
 typedef struct __attribute__((packed)) {
     uint32_t          magic;
@@ -45,6 +45,7 @@ static void sanitize_loaded_config(void) {
             }
         }
     }
+    keymap_sanitize_custom_chords(g_config.custom_chords);
 }
 
 void storage_load(void) {

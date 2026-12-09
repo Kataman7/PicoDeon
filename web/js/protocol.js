@@ -1,4 +1,4 @@
-import { MATRIX_KEYS } from './notes.js';
+import { CHORD_MAX_OFFSETS, MAX_CUSTOM_CHORDS, MATRIX_KEYS } from './notes.js';
 
 export const SYSEX_START = 0xF0;
 export const SYSEX_END = 0xF7;
@@ -21,6 +21,8 @@ export const CMD = {
   SAVE_CONFIG: 0x18,
   RELOAD_CONFIG: 0x19,
   FACTORY_RESET: 0x1A,
+  GET_CHORDS: 0x1B,
+  SET_CHORDS: 0x1C,
   OTA_BEGIN: 0x20,
   OTA_CHUNK: 0x21,
   OTA_FINISH: 0x22,
@@ -265,6 +267,33 @@ export function encodeSettingsPayload(s) {
     Math.max(0, Math.min(30, s.debounceReleaseMs)),
     s.dupNoteMode ? 1 : 0
   ]);
+}
+
+export function encodeChordsPayload(customChords) {
+  const out = new Uint8Array(MAX_CUSTOM_CHORDS * CHORD_MAX_OFFSETS);
+  for (let i = 0; i < MAX_CUSTOM_CHORDS; i++) {
+    const offsets = customChords?.[i];
+    for (let j = 0; j < CHORD_MAX_OFFSETS; j++) {
+      const clamped = Math.max(-24, Math.min(24, Math.trunc(Number(offsets?.[j] ?? 0)) || 0));
+      out[i * CHORD_MAX_OFFSETS + j] = clamped & 0xFF;
+    }
+  }
+  return out;
+}
+
+export function parseChordsResponse(raw) {
+  if (!raw || raw.length < MAX_CUSTOM_CHORDS * CHORD_MAX_OFFSETS) return null;
+  const chords = [];
+  for (let i = 0; i < MAX_CUSTOM_CHORDS; i++) {
+    const offsets = [];
+    for (let j = 0; j < CHORD_MAX_OFFSETS; j++) {
+      const b = raw[i * CHORD_MAX_OFFSETS + j];
+      const signed = b > 127 ? b - 256 : b;
+      offsets.push(Math.max(-24, Math.min(24, signed)));
+    }
+    chords.push(offsets);
+  }
+  return chords;
 }
 
 export function inspectFirmwareBinary(bytes) {

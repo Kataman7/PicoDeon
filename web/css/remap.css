@@ -122,6 +122,33 @@
   font-size: clamp(0.84rem, min(1.3vw, 2.0vh), 1.24rem);
   animation: none;
   opacity: 1;
+  cursor: grab;
+}
+
+.remap-keyboard .key.dragging {
+  opacity: 0.35;
+  border-style: dashed;
+  box-shadow: none;
+  transform: scale(0.94);
+}
+
+.key-drag-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  margin: 0;
+  pointer-events: none;
+  z-index: 9999;
+  animation: none !important;
+  transition: none !important;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.18), 0 3px 0 rgba(0, 0, 0, 0.12);
+  will-change: transform;
+}
+
+body.key-dragging,
+body.key-dragging * {
+  cursor: grabbing !important;
+  user-select: none !important;
 }
 
 .remap-keyboard .key.ctrl-key {
@@ -142,15 +169,22 @@
 .remap-keyboard .key.dirty::after {
   content: "";
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: 2px;
+  right: 2px;
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--text);
+  box-shadow: 0 0 0 1.5px var(--bg);
 }
 
-.remap-keyboard .key.black.dirty::after {
+.square-keys .remap-keyboard .key.dirty::after {
+  top: 4px;
+  right: 4px;
+  box-shadow: none;
+}
+
+.square-keys .remap-keyboard .key.black.dirty::after {
   background: #ffffff;
 }
 
@@ -285,12 +319,50 @@
 }
 
 /* Mini Piano */
-.piano-header {
+.piano-header,
+.chord-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.5rem;
   font-size: 0.96rem;
   color: var(--text-muted);
+}
+
+.chord-presets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.chord-preset-btn {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 6px;
+  padding: 0.22rem 0.54rem;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.chord-preset-btn:hover {
+  border-color: var(--text);
+  color: var(--text);
+}
+
+.chord-preset-btn.active {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+}
+
+.chord-header-right {
+  flex-shrink: 0;
+  gap: 0.42rem;
 }
 
 .piano-oct-ctrl {
@@ -747,8 +819,25 @@
     font-size: 0.8rem;
   }
 
-  .piano-header {
+  .piano-header,
+  .chord-header {
     font-size: 0.8rem;
+  }
+
+  .chord-preset-btn {
+    padding: 0.14rem 0.38rem;
+    font-size: 0.74rem;
+  }
+
+  .chord-presets {
+    gap: 0.2rem;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .chord-presets::-webkit-scrollbar {
+    display: none;
   }
 
   .btn-mini {

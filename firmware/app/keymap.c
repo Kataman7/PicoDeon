@@ -19,10 +19,17 @@ static void init_fn_controls(slot_keymap_t *slot) {
     slot->layers[1][3 * MATRIX_COLS + 0] = K_ACT(ACT_TRANSPOSE_RESET, 0, 0);
     slot->layers[1][4 * MATRIX_COLS + 0] = K_ACT(ACT_NONE, 0, 0);
 
-    /* Quick slot selection in Fn layer on top musical keys [0, 1..7] -> Slot 1..7 */
+    /* Quick slot selection in Fn layer on top musical keys [0, 1..8] -> Slot 1..8 */
     for (uint8_t s = 0; s < NUM_SLOTS; s++) {
         slot->layers[1][0 * MATRIX_COLS + 1 + s] = K_ACT(ACT_SLOT_SET, s, 0);
     }
+}
+
+static void init_slot_controls(slot_keymap_t *slot) {
+    slot->layers[0][0 * MATRIX_COLS + 0] = K_ACT(ACT_OCTAVE_DOWN, 0, 0);
+    slot->layers[0][2 * MATRIX_COLS + 0] = K_ACT(ACT_OCTAVE_UP, 0, 0);
+    slot->layers[0][4 * MATRIX_COLS + 0] = K_ACT(ACT_FN, 0, 0);
+    init_fn_controls(slot);
 }
 
 static void init_slot_c_system(slot_keymap_t *slot) {
@@ -117,22 +124,51 @@ static void init_slot_chromatic(slot_keymap_t *slot) {
         }
     }
 
-    slot->layers[0][0 * MATRIX_COLS + 0] = K_ACT(ACT_OCTAVE_DOWN, 0, 0);
-    slot->layers[0][2 * MATRIX_COLS + 0] = K_ACT(ACT_OCTAVE_UP, 0, 0);
-    slot->layers[0][4 * MATRIX_COLS + 0] = K_ACT(ACT_FN, 0, 0);
+    init_slot_controls(slot);
+}
 
-    init_fn_controls(slot);
+static void init_slot_stradella(slot_keymap_t *slot) {
+    memset(slot, 0, sizeof(*slot));
+
+    /* Pigini-style 5-row 60-bass Stradella: Db Ab Eb Bb F [C] G D A E B F# */
+    static const uint8_t fifths[MATRIX_COLS] = { 1, 8, 3, 10, 5, 0, 7, 2, 9, 4, 11, 6 };
+
+    for (uint8_t r = 0; r < MATRIX_ROWS; r++) {
+        uint8_t start_col = (r == 0 || r == 2 || r == 4) ? 1u : 0u;
+        for (uint8_t c = start_col; c < MATRIX_COLS; c++) {
+            uint8_t idx = (uint8_t)(r * MATRIX_COLS + c);
+            uint8_t pc = fifths[c];
+            key_entry_t e;
+            switch (r) {
+                case 0: /* Counterbass (major 3rd in bass octave C2..B2) */
+                    e = K_NOTE((uint8_t)(36u + ((pc + 4u) % 12u)));
+                    break;
+                case 1: /* Fundamental bass (C2..B2) */
+                    e = K_NOTE((uint8_t)(36u + pc));
+                    break;
+                case 2: /* Major chord (1-octave folded reed bank C3..B3) */
+                    e = K_ACT(ACT_CHORD, (uint8_t)(48u + pc), CHORD_STRADELLA_MAJ);
+                    break;
+                case 3: /* Minor chord (C3..B3) */
+                    e = K_ACT(ACT_CHORD, (uint8_t)(48u + pc), CHORD_STRADELLA_MIN);
+                    break;
+                default: /* Dominant 7th without 5th (C3..B3) */
+                    e = K_ACT(ACT_CHORD, (uint8_t)(48u + pc), CHORD_STRADELLA_7);
+                    break;
+            }
+            slot->layers[0][idx] = e;
+            slot->layers[1][idx] = e;
+        }
+    }
+
+    init_slot_controls(slot);
 }
 
 static void init_slot_custom(slot_keymap_t *slot) {
     memset(slot, 0, sizeof(*slot));
 
     /* Blank musical keys (ACT_NONE = 0), keeping left controls and Fn slot switching */
-    slot->layers[0][0 * MATRIX_COLS + 0] = K_ACT(ACT_OCTAVE_DOWN, 0, 0);
-    slot->layers[0][2 * MATRIX_COLS + 0] = K_ACT(ACT_OCTAVE_UP, 0, 0);
-    slot->layers[0][4 * MATRIX_COLS + 0] = K_ACT(ACT_FN, 0, 0);
-
-    init_fn_controls(slot);
+    init_slot_controls(slot);
 }
 
 void keymap_sanitize_settings(device_settings_t *s) {
@@ -169,8 +205,28 @@ void keymap_sanitize_entry(key_entry_t *e) {
             if (e->param1 > 127u) e->param1 = 127u;
             if (e->param2 > 127u) e->param2 = 127u;
             break;
+        case ACT_CHORD: {
+            if (e->param1 > 127u) e->param1 = 127u;
+            bool is_preset = (e->param2 <= CHORD_DIM);
+            bool is_stradella = (e->param2 >= CHORD_STRADELLA_MAJ && e->param2 <= CHORD_STRADELLA_DIM7);
+            bool is_custom = (e->param2 >= CHORD_CUSTOM_BASE && e->param2 < (CHORD_CUSTOM_BASE + MAX_CUSTOM_CHORDS));
+            if (!is_preset && !is_stradella && !is_custom) {
+                e->param2 = CHORD_MAJ;
+            }
+            break;
+        }
         default:
             break;
+    }
+}
+
+void keymap_sanitize_custom_chords(custom_chord_t chords[MAX_CUSTOM_CHORDS]) {
+    if (!chords) return;
+    for (uint8_t i = 0; i < MAX_CUSTOM_CHORDS; i++) {
+        for (uint8_t j = 0; j < CHORD_MAX_OFFSETS; j++) {
+            if (chords[i].offsets[j] < -24) chords[i].offsets[j] = -24;
+            if (chords[i].offsets[j] > 24) chords[i].offsets[j] = 24;
+        }
     }
 }
 
@@ -191,9 +247,10 @@ void keymap_load_defaults(void) {
     init_slot_b_system(&g_config.slots[1]);
     init_slot_isomorphic(&g_config.slots[2]);
     init_slot_chromatic(&g_config.slots[3]);
-    init_slot_custom(&g_config.slots[4]);
+    init_slot_stradella(&g_config.slots[4]);
     init_slot_custom(&g_config.slots[5]);
     init_slot_custom(&g_config.slots[6]);
+    init_slot_custom(&g_config.slots[7]);
 }
 
 const key_entry_t *keymap_get_entry(uint8_t slot, uint8_t layer, uint8_t key_idx) {
@@ -216,4 +273,93 @@ bool keymap_set_layer(uint8_t slot, uint8_t layer, const key_entry_t entries[MAT
         g_config.slots[slot].layers[layer][i] = e;
     }
     return true;
+}
+
+bool keymap_set_custom_chords(const custom_chord_t chords[MAX_CUSTOM_CHORDS]) {
+    if (!chords) return false;
+    memcpy(g_config.custom_chords, chords, MAX_CUSTOM_CHORDS * sizeof(custom_chord_t));
+    keymap_sanitize_custom_chords(g_config.custom_chords);
+    return true;
+}
+
+static uint8_t clamp_note_i(int note) {
+    if (note < 0) return 0u;
+    if (note > 127) return 127u;
+    return (uint8_t)note;
+}
+
+static void push_unique_note(uint8_t out[CHORD_MAX_NOTES], uint8_t *count, uint8_t note) {
+    if (*count >= CHORD_MAX_NOTES) return;
+    for (uint8_t i = 0; i < *count; i++) {
+        if (out[i] == note) return;
+    }
+    out[(*count)++] = note;
+}
+
+uint8_t keymap_resolve_chord(
+    uint8_t root_midi,
+    uint8_t chord_id,
+    int8_t octave_shift,
+    int8_t transpose_shift,
+    uint8_t out_notes[CHORD_MAX_NOTES]
+) {
+    if (!out_notes) return 0u;
+    if (root_midi > 127u) root_midi = 127u;
+
+    int shift = (int)octave_shift * 12 + (int)transpose_shift;
+    uint8_t count = 0u;
+
+    /* Stradella 1-octave folded chords (Pigini single-octave reed bank) */
+    if (chord_id >= CHORD_STRADELLA_MAJ && chord_id <= CHORD_STRADELLA_DIM7) {
+        static const uint8_t stradella_intervals[4][4] = {
+            { 3u, 0u, 4u, 7u },  /* CHORD_STRADELLA_MAJ */
+            { 3u, 0u, 3u, 7u },  /* CHORD_STRADELLA_MIN */
+            { 3u, 0u, 4u, 10u }, /* CHORD_STRADELLA_7 (omitted 5th) */
+            { 3u, 0u, 3u, 9u }   /* CHORD_STRADELLA_DIM7 (omitted 5th) */
+        };
+        const uint8_t *spec = stradella_intervals[chord_id - CHORD_STRADELLA_MAJ];
+        uint8_t n = spec[0];
+        int base_oct = ((int)root_midi / 12) * 12;
+        int root_pc = (int)root_midi % 12;
+        for (uint8_t i = 0; i < n; i++) {
+            int folded = base_oct + ((root_pc + (int)spec[1u + i]) % 12);
+            push_unique_note(out_notes, &count, clamp_note_i(folded + shift));
+        }
+        return count;
+    }
+
+    /* Custom chords stored in flash table (128..159) */
+    if (chord_id >= CHORD_CUSTOM_BASE && chord_id < (CHORD_CUSTOM_BASE + MAX_CUSTOM_CHORDS)) {
+        const custom_chord_t *cc = &g_config.custom_chords[chord_id - CHORD_CUSTOM_BASE];
+        push_unique_note(out_notes, &count, clamp_note_i((int)root_midi + shift));
+        for (uint8_t i = 0; i < CHORD_MAX_OFFSETS; i++) {
+            if (cc->offsets[i] != 0) {
+                push_unique_note(out_notes, &count, clamp_note_i((int)root_midi + (int)cc->offsets[i] + shift));
+            }
+        }
+        return count;
+    }
+
+    /* Stacked built-in chord presets (0..11) */
+    static const uint8_t stacked_presets[12][5] = {
+        { 3u, 0u, 4u, 7u,  0u }, /* CHORD_MAJ */
+        { 3u, 0u, 3u, 7u,  0u }, /* CHORD_MIN */
+        { 4u, 0u, 4u, 7u, 10u }, /* CHORD_DOM7 */
+        { 4u, 0u, 4u, 7u, 11u }, /* CHORD_MAJ7 */
+        { 4u, 0u, 3u, 7u, 10u }, /* CHORD_MIN7 */
+        { 4u, 0u, 3u, 6u,  9u }, /* CHORD_DIM7 */
+        { 3u, 0u, 2u, 7u,  0u }, /* CHORD_SUS2 */
+        { 3u, 0u, 5u, 7u,  0u }, /* CHORD_SUS4 */
+        { 3u, 0u, 4u, 8u,  0u }, /* CHORD_AUG */
+        { 2u, 0u, 7u, 0u,  0u }, /* CHORD_POWER5 */
+        { 2u, 0u, 12u, 0u, 0u }, /* CHORD_OCTAVE */
+        { 3u, 0u, 3u, 6u,  0u }  /* CHORD_DIM */
+    };
+    uint8_t idx = (chord_id <= CHORD_DIM) ? chord_id : 0u;
+    const uint8_t *spec = stacked_presets[idx];
+    uint8_t n = spec[0];
+    for (uint8_t i = 0; i < n; i++) {
+        push_unique_note(out_notes, &count, clamp_note_i((int)root_midi + (int)spec[1u + i] + shift));
+    }
+    return count;
 }

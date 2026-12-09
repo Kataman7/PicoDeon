@@ -268,3 +268,14 @@ export function previewNote(midi, durationMs = 260) {
   play(midi, key, 100);
   setTimeout(() => stop(key), durationMs);
 }
+
+export function previewChord(notes, durationMs = 360) {
+  if (!Array.isArray(notes) || notes.length === 0) return;
+  const unique = [...new Set(notes.map((n) => Math.max(0, Math.min(127, Math.round(n)))))];
+  const tag = performance.now();
+  unique.forEach((m, idx) => {
+    const key = `preview-chord:${tag}:${idx}:${m}`;
+    play(m, key, 96);
+    setTimeout(() => stop(key), durationMs);
+  });
+}

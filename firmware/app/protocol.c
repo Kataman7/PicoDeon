@@ -210,6 +210,25 @@ static void handle_command(uint8_t cmd, uint8_t seq, const uint8_t *raw, size_t 
             send_status(cmd, seq, ok ? PROTO_STATUS_OK : PROTO_STATUS_ERR_FLASH);
             break;
         }
+        case CMD_GET_CHORDS: {
+            send_framed_response(
+                cmd,
+                seq,
+                (const uint8_t *)g_config.custom_chords,
+                MAX_CUSTOM_CHORDS * sizeof(custom_chord_t)
+            );
+            break;
+        }
+        case CMD_SET_CHORDS: {
+            if (raw_len < MAX_CUSTOM_CHORDS * sizeof(custom_chord_t)) {
+                send_status(cmd, seq, PROTO_STATUS_ERR_BAD_ARG);
+                break;
+            }
+            midi_engine_all_notes_off();
+            bool ok = keymap_set_custom_chords((const custom_chord_t *)raw);
+            send_status(cmd, seq, ok ? PROTO_STATUS_OK : PROTO_STATUS_ERR_BAD_ARG);
+            break;
+        }
         case CMD_OTA_BEGIN: {
             if (raw_len < 11u) {
                 send_status(cmd, seq, PROTO_STATUS_ERR_BAD_ARG);

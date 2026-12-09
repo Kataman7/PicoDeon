@@ -4,6 +4,8 @@ import {
   MATRIX_KEYS,
   MATRIX_ROWS,
   clampMidi,
+  formatChordParts,
+  formatChordTooltip,
   formatKeyLabel,
   isBlackMidi
 } from './notes.js';
@@ -17,13 +19,50 @@ export function createKeyboardView(containerEl, options = {}) {
   const activeCounts = new Uint8Array(MATRIX_KEYS);
 
   let currentLayer = null;
+  let customChords = null;
   let dirtySet = new Set();
   let selectedIdx = -1;
   let solfege = false;
   let semitoneShift = 0;
   let includeOctave = mode === 'remap';
   let showControls = true;
-  let dragSourceIdx = -1;
+  let dragState = null;
+
+  function cleanupDrag() {
+    if (!dragState) return;
+    dragState.sourceEl?.classList.remove('dragging');
+    containerEl.querySelectorAll('.key.drop-target').forEach((k) => k.classList.remove('drop-target'));
+    dragState.ghostEl?.remove();
+    document.body.classList.remove('key-dragging');
+    dragState = null;
+  }
+
+  function findDropTargetIdx(x, y, excludeIdx) {
+    const hit = document.elementFromPoint(x, y)?.closest('.key');
+    if (hit && containerEl.contains(hit) && hit.dataset.keyIdx !== undefined) {
+      const idx = parseInt(hit.dataset.keyIdx, 10);
+      if (idx !== excludeIdx) return idx;
+      return -1;
+    }
+
+    let bestIdx = -1;
+    let bestDist = Infinity;
+    for (let i = 0; i < MATRIX_KEYS; i++) {
+      if (i === excludeIdx) continue;
+      const k = keyEls[i];
+      if (!k) continue;
+      const rect = k.getBoundingClientRect();
+      if (rect.width === 0) continue;
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dist = Math.hypot(x - cx, y - cy);
+      if (dist <= (rect.width / 2) * 1.18 && dist < bestDist) {
+        bestDist = dist;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
+  }
 
   let cbs = {
     onKeyDown: null,
@@ -45,34 +84,69 @@ export function createKeyboardView(containerEl, options = {}) {
     const col = idx % MATRIX_COLS;
     const isLeftControl = col === 0 && (row === 0 || row === 2 || row === 4);
 
-    el.classList.remove('black', 'fn-key', 'ctrl-key', 'empty-key', 'danger-key', 'slot-key', 'cc-key', 'passive-key', 'ctrl-hidden');
+    el.classList.remove(
+      'black',
+      'fn-key',
+      'ctrl-key',
+      'empty-key',
+      'danger-key',
+      'slot-key',
+      'cc-key',
+      'chord-key',
+      'passive-key',
+      'ctrl-hidden'
+    );
 
+    let chordParts = null;
     if (!entry || entry.type === ACT.NONE) {
       el.classList.add('empty-key');
+      el.removeAttribute('title');
     } else if (entry.type === ACT.NOTE) {
       const m = clampMidi(entry.param1 + semitoneShift);
       if (isBlackMidi(m)) el.classList.add('black');
-    } else if (entry.type === ACT.FN) {
-      el.classList.add('fn-key', 'ctrl-key');
-    } else if (entry.type === ACT.BOOTLOADER) {
-      el.classList.add('danger-key', 'ctrl-key');
-    } else if (entry.type === ACT.SLOT_SET || entry.type === ACT.SLOT_NEXT) {
-      el.classList.add('slot-key', 'ctrl-key');
-    } else if (entry.type === ACT.MIDI_CC) {
-      el.classList.add('cc-key', 'ctrl-key');
+      el.removeAttribute('title');
+    } else if (entry.type === ACT.CHORD) {
+      el.classList.add('chord-key');
+      chordParts = formatChordParts(entry, customChords, { solfege, semitoneShift });
+      if (chordParts.rootMidi !== null && isBlackMidi(chordParts.rootMidi)) {
+        el.classList.add('black');
+      }
+      el.title = formatChordTooltip(entry, customChords, { solfege, semitoneShift });
     } else {
-      el.classList.add('ctrl-key');
+      el.removeAttribute('title');
+      if (entry.type === ACT.FN) {
+        el.classList.add('fn-key', 'ctrl-key');
+      } else if (entry.type === ACT.BOOTLOADER) {
+        el.classList.add('danger-key', 'ctrl-key');
+      } else if (entry.type === ACT.SLOT_SET || entry.type === ACT.SLOT_NEXT) {
+        el.classList.add('slot-key', 'ctrl-key');
+      } else if (entry.type === ACT.MIDI_CC) {
+        el.classList.add('cc-key', 'ctrl-key');
+      } else {
+        el.classList.add('ctrl-key');
+      }
     }
 
     if (mode === 'play') {
       const isPassive = !entry || entry.type === ACT.FN || entry.type === ACT.BOOTLOADER || entry.type === ACT.NONE;
       if (isPassive) el.classList.add('passive-key');
-      if (isLeftControl && !showControls && entry?.type !== ACT.NOTE) {
+      if (isLeftControl && !showControls && entry?.type !== ACT.NOTE && entry?.type !== ACT.CHORD) {
         el.classList.add('ctrl-hidden');
       }
     }
 
-    el.textContent = formatKeyLabel(entry, { solfege, semitoneShift, includeOctave });
+    if (chordParts) {
+      el.textContent = '';
+      const rootSpan = document.createElement('span');
+      rootSpan.className = 'chord-root';
+      rootSpan.textContent = chordParts.root;
+      const qualSpan = document.createElement('span');
+      qualSpan.className = 'chord-quality';
+      qualSpan.textContent = chordParts.quality;
+      el.append(rootSpan, qualSpan);
+    } else {
+      el.textContent = formatKeyLabel(entry, { solfege, semitoneShift, includeOctave, customChords });
+    }
     el.classList.toggle('selected', mode === 'remap' && idx === selectedIdx);
     el.classList.toggle('dirty', mode === 'remap' && dirtySet.has(idx));
   }
@@ -84,38 +158,27 @@ export function createKeyboardView(containerEl, options = {}) {
     el.style.animationDelay = `${(col + row) * STAGGER_STEP}s`;
 
     if (mode === 'remap') {
-      el.draggable = true;
       el.addEventListener('click', (e) => {
         e.stopPropagation();
-        cbs.onSelect?.(idx);
+        if (e.detail === 0) cbs.onSelect?.(idx);
       });
-      el.addEventListener('dragstart', (e) => {
-        dragSourceIdx = idx;
-        el.classList.add('dragging');
-        e.dataTransfer?.setData('text/plain', String(idx));
-        if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
-      });
-      el.addEventListener('dragend', () => {
-        el.classList.remove('dragging');
-        dragSourceIdx = -1;
-        containerEl.querySelectorAll('.key.drop-target').forEach((k) => k.classList.remove('drop-target'));
-      });
-      el.addEventListener('dragover', (e) => {
-        if (dragSourceIdx >= 0 && dragSourceIdx !== idx) {
-          e.preventDefault();
-          el.classList.add('drop-target');
-        }
-      });
-      el.addEventListener('dragleave', () => {
-        el.classList.remove('drop-target');
-      });
-      el.addEventListener('drop', (e) => {
+      el.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        e.stopPropagation();
         e.preventDefault();
-        el.classList.remove('drop-target');
-        const from = dragSourceIdx >= 0 ? dragSourceIdx : parseInt(e.dataTransfer?.getData('text/plain') || '-1', 10);
-        if (from >= 0 && from !== idx) {
-          cbs.onSwap?.(from, idx);
-        }
+        cleanupDrag();
+        dragState = {
+          pointerId: e.pointerId,
+          fromIdx: idx,
+          startX: e.clientX,
+          startY: e.clientY,
+          started: false,
+          sourceEl: el,
+          ghostEl: null,
+          width: 0,
+          height: 0,
+          hoverIdx: -1
+        };
       });
     }
 
@@ -125,6 +188,7 @@ export function createKeyboardView(containerEl, options = {}) {
 
   function build(layerEntries, opts = {}) {
     currentLayer = layerEntries;
+    if (opts.customChords !== undefined) customChords = opts.customChords;
     if (opts.solfege !== undefined) solfege = opts.solfege;
     if (opts.semitoneShift !== undefined) semitoneShift = opts.semitoneShift;
     if (opts.showControls !== undefined) showControls = opts.showControls;
@@ -168,8 +232,14 @@ export function createKeyboardView(containerEl, options = {}) {
     }
   }
 
-  function setLayer(layerEntries) {
+  function setLayer(layerEntries, nextCustomChords) {
     currentLayer = layerEntries;
+    if (nextCustomChords !== undefined) customChords = nextCustomChords;
+    refreshAll();
+  }
+
+  function setCustomChords(nextCustomChords) {
+    customChords = nextCustomChords;
     refreshAll();
   }
 
@@ -297,12 +367,85 @@ export function createKeyboardView(containerEl, options = {}) {
     document.addEventListener('pointerup', endPointer);
     document.addEventListener('pointercancel', endPointer);
     window.addEventListener('blur', releaseAllPointers);
+  } else if (mode === 'remap') {
+    document.addEventListener('pointermove', (e) => {
+      if (!dragState || e.pointerId !== dragState.pointerId) return;
+      if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) {
+        cleanupDrag();
+        return;
+      }
+
+      if (!dragState.started) {
+        if (Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY) < 6) return;
+        const rect = dragState.sourceEl.getBoundingClientRect();
+        const cs = getComputedStyle(dragState.sourceEl);
+        const ghost = dragState.sourceEl.cloneNode(true);
+        ghost.classList.remove('dragging', 'selected', 'dirty', 'drop-target');
+        ghost.classList.add('key-drag-ghost');
+        ghost.style.width = `${rect.width}px`;
+        ghost.style.height = `${rect.height}px`;
+        ghost.style.fontSize = cs.fontSize;
+        ghost.style.borderRadius = cs.borderRadius;
+        ghost.style.animationDelay = '';
+        document.body.appendChild(ghost);
+
+        dragState.started = true;
+        dragState.ghostEl = ghost;
+        dragState.width = rect.width;
+        dragState.height = rect.height;
+        dragState.sourceEl.classList.add('dragging');
+        document.body.classList.add('key-dragging');
+      }
+
+      e.preventDefault();
+      dragState.ghostEl.style.transform =
+        `translate3d(${e.clientX - dragState.width / 2}px, ${e.clientY - dragState.height / 2}px, 0) scale(1.06)`;
+
+      const nextHover = findDropTargetIdx(e.clientX, e.clientY, dragState.fromIdx);
+      if (nextHover !== dragState.hoverIdx) {
+        if (dragState.hoverIdx >= 0) {
+          keyEls[dragState.hoverIdx]?.classList.remove('drop-target');
+        }
+        if (nextHover >= 0) {
+          keyEls[nextHover]?.classList.add('drop-target');
+        }
+        dragState.hoverIdx = nextHover;
+      }
+    });
+
+    const finishRemapPointer = (e) => {
+      if (!dragState || (e.type !== 'blur' && e.pointerId !== dragState.pointerId)) return;
+      const { fromIdx, started, hoverIdx } = dragState;
+      cleanupDrag();
+
+      if (e.type === 'pointerup') {
+        if (!started) {
+          cbs.onSelect?.(fromIdx);
+        } else {
+          const swallowClick = (clickEvt) => {
+            clickEvt.stopPropagation();
+            clickEvt.preventDefault();
+          };
+          window.addEventListener('click', swallowClick, { capture: true, once: true });
+          setTimeout(() => window.removeEventListener('click', swallowClick, { capture: true }), 50);
+
+          if (hoverIdx >= 0 && hoverIdx !== fromIdx) {
+            cbs.onSwap?.(fromIdx, hoverIdx);
+          }
+        }
+      }
+    };
+
+    document.addEventListener('pointerup', finishRemapPointer);
+    document.addEventListener('pointercancel', finishRemapPointer);
+    window.addEventListener('blur', finishRemapPointer);
   }
 
   return {
     build,
     setCallbacks,
     setLayer,
+    setCustomChords,
     setNotation,
     setShowControls,
     setSelected,

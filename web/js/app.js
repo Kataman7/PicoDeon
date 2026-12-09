@@ -3,13 +3,17 @@ import {
   INSTRUMENTS,
   NUM_SLOTS,
   clampMidi,
+  cloneCustomChords,
   cloneSlot,
   createDefaultSlots,
-  getSlotName
+  createEmptyCustomChords,
+  getSlotName,
+  resolveChordNotes
 } from './notes.js';
 import {
   CMD,
   DEFAULT_SETTINGS,
+  parseChordsResponse,
   parseInfoResponse,
   parseLayerResponse,
   parseSettingsResponse
@@ -48,8 +52,11 @@ const state = {
   activeLayer: 0,
   slots: createDefaultSlots(),
   flashSlots: createDefaultSlots(),
+  customChords: createEmptyCustomChords(),
+  flashCustomChords: createEmptyCustomChords(),
   deviceSettings: { ...DEFAULT_SETTINGS },
   deviceInfo: null,
+  protocolVersion: 2,
   nativeConnected: false,
   handshakeSeq: 0
 };
@@ -150,11 +157,23 @@ function currentPlayLayerEntries() {
 }
 
 function updatePlayKeyboardView() {
-  playKeyboard.setLayer(currentPlayLayerEntries());
+  playKeyboard.setLayer(currentPlayLayerEntries(), state.customChords);
   playKeyboard.setNotation({
     solfege: state.solfege,
     semitoneShift: effectiveSemitoneShift(),
     includeOctave: false
+  });
+}
+
+function syncRemapData() {
+  remapStudio?.setData({
+    slots: state.slots,
+    flashSlots: state.flashSlots,
+    customChords: state.customChords,
+    flashCustomChords: state.flashCustomChords,
+    activeSlot: state.activeSlot,
+    connected: state.nativeConnected,
+    protocolVersion: state.protocolVersion
   });
 }
 
@@ -244,11 +263,17 @@ function handleVirtualKeyDown(keyIdx, pointerKey) {
     playKeyboard.highlightKeyOn(keyIdx);
     return;
   }
-  if (entry.type === ACT.NOTE) {
-    const midiNote = clampMidi(entry.param1 + effectiveSemitoneShift());
-    const voiceKey = `v:${keyIdx}:${pointerKey}`;
-    activeVirtualKeys.set(`${keyIdx}:${pointerKey}`, voiceKey);
-    audio.play(midiNote, voiceKey);
+  if (entry.type === ACT.NOTE || entry.type === ACT.CHORD) {
+    const notes = entry.type === ACT.CHORD
+      ? resolveChordNotes(entry, state.customChords, effectiveSemitoneShift())
+      : [clampMidi(entry.param1 + effectiveSemitoneShift())];
+    const mapKey = `${keyIdx}:${pointerKey}`;
+    const voiceKeys = notes.map((m, i) => {
+      const vk = `v:${keyIdx}:${pointerKey}:${i}`;
+      audio.play(m, vk);
+      return vk;
+    });
+    activeVirtualKeys.set(mapKey, voiceKeys);
     playKeyboard.highlightKeyOn(keyIdx);
   }
 }
@@ -259,10 +284,10 @@ function handleVirtualKeyUp(keyIdx, pointerKey) {
     audio.sendCC(entry.param1, 0);
   }
   const mapKey = `${keyIdx}:${pointerKey}`;
-  const voiceKey = activeVirtualKeys.get(mapKey);
-  if (voiceKey) {
+  const voiceKeys = activeVirtualKeys.get(mapKey);
+  if (voiceKeys) {
     activeVirtualKeys.delete(mapKey);
-    audio.stop(voiceKey);
+    for (const vk of voiceKeys) audio.stop(vk);
   }
   playKeyboard.highlightKeyOff(keyIdx);
 }
@@ -287,7 +312,7 @@ function handleMidiNote(midiNote, isOn) {
 }
 
 function handleMatrixTelemetry(evt) {
-  const { keyIdx, pressed, midiNote } = evt;
+  const { keyIdx, pressed, layer, midiNote } = evt;
   if (state.view === 'remap') {
     remapStudio.handlePhysicalMatrix(evt);
   } else if (pressed) {
@@ -296,16 +321,31 @@ function handleMatrixTelemetry(evt) {
     playKeyboard.highlightKeyOff(keyIdx);
   }
 
-  const voiceKey = `hw:${keyIdx}`;
   if (pressed) {
-    if (midiNote > 0) {
+    if (activeHardwareKeys.has(keyIdx)) {
+      for (const vk of activeHardwareKeys.get(keyIdx)) audio.stop(vk);
+      activeHardwareKeys.delete(keyIdx);
+    }
+    const slot = state.slots[state.activeSlot] || state.slots[0];
+    const entry = slot?.layers[layer ?? state.activeLayer]?.[keyIdx];
+    if (entry?.type === ACT.CHORD) {
+      const notes = resolveChordNotes(entry, state.customChords, effectiveSemitoneShift());
+      const voiceKeys = notes.map((m, i) => {
+        const vk = `hw:${keyIdx}:${i}`;
+        audio.play(m, vk);
+        return vk;
+      });
+      if (voiceKeys.length) activeHardwareKeys.set(keyIdx, voiceKeys);
+    } else if (midiNote > 0) {
       const shifted = clampMidi(midiNote + state.browserTransposeOct * SEMITONES_PER_OCTAVE);
-      activeHardwareKeys.set(keyIdx, voiceKey);
-      audio.play(shifted, voiceKey);
+      const vk = `hw:${keyIdx}`;
+      activeHardwareKeys.set(keyIdx, [vk]);
+      audio.play(shifted, vk);
     }
   } else if (activeHardwareKeys.has(keyIdx)) {
+    const voiceKeys = activeHardwareKeys.get(keyIdx);
     activeHardwareKeys.delete(keyIdx);
-    audio.stop(voiceKey);
+    for (const vk of voiceKeys) audio.stop(vk);
   }
 }
 
@@ -356,9 +396,15 @@ async function performNativeHandshake() {
         throw new Error(`Invalid GET_LAYER response for slot ${s}`);
       }
       loadedSlots.push({
-        name: getSlotName(s),
+        name: getSlotName(s, slotCount),
         layers: [l0.entries, l1.entries]
       });
+    }
+
+    let loadedChords = createEmptyCustomChords();
+    if ((info.protocolVersion ?? 1) >= 2) {
+      const chordsRaw = await midi.sendCommand(CMD.GET_CHORDS, new Uint8Array(0), 1200);
+      loadedChords = parseChordsResponse(chordsRaw) || createEmptyCustomChords();
     }
 
     await midi.sendStatusCommand(CMD.SET_TELEMETRY, new Uint8Array([1]));
@@ -366,6 +412,7 @@ async function performNativeHandshake() {
 
     state.nativeConnected = true;
     state.deviceInfo = info;
+    state.protocolVersion = info.protocolVersion ?? 1;
     state.deviceSettings = settings;
     state.activeSlot = Math.max(0, Math.min(slotCount - 1, info.activeSlot));
     state.deviceOctave = info.octave;
@@ -373,16 +420,13 @@ async function performNativeHandshake() {
     state.activeLayer = info.activeLayer;
     state.slots = loadedSlots.map(cloneSlot);
     state.flashSlots = loadedSlots.map(cloneSlot);
+    state.customChords = cloneCustomChords(loadedChords);
+    state.flashCustomChords = cloneCustomChords(loadedChords);
 
     updateHeaderConnection(true, info);
     renderPlaySlotSelector();
     updatePlayKeyboardView();
-    remapStudio.setData({
-      slots: state.slots,
-      flashSlots: state.flashSlots,
-      activeSlot: state.activeSlot,
-      connected: true
-    });
+    syncRemapData();
     deviceUpdater.setDeviceState({ info, settings });
   } catch (err) {
     console.warn('[PicoDeon] Native handshake failed:', err);
@@ -390,12 +434,7 @@ async function performNativeHandshake() {
     state.nativeConnected = false;
     state.deviceInfo = null;
     updateHeaderConnection(false, null);
-    remapStudio.setData({
-      slots: state.slots,
-      flashSlots: state.flashSlots,
-      activeSlot: state.activeSlot,
-      connected: false
-    });
+    syncRemapData();
     deviceUpdater.setDeviceState({ info: null, settings: state.deviceSettings });
   }
 }
@@ -465,12 +504,7 @@ async function setActiveSlotFromUI(slotIdx) {
       setStatus(err.message, true);
     }
   }
-  remapStudio.setData({
-    slots: state.slots,
-    flashSlots: state.flashSlots,
-    activeSlot: state.activeSlot,
-    connected: state.nativeConnected
-  });
+  syncRemapData();
 }
 
 // Instrument modal
@@ -626,18 +660,14 @@ async function bootApp() {
   document.body.classList.add('playing');
 
   playKeyboard.build(currentPlayLayerEntries(), {
+    customChords: state.customChords,
     solfege: state.solfege,
     semitoneShift: effectiveSemitoneShift(),
     includeOctave: false
   });
   renderPlaySlotSelector();
 
-  remapStudio.setData({
-    slots: state.slots,
-    flashSlots: state.flashSlots,
-    activeSlot: state.activeSlot,
-    connected: false
-  });
+  syncRemapData();
 
   audio.init(setStatus, () => {
     if (!els.instrumentModal.classList.contains('hidden-view')) {
@@ -668,10 +698,15 @@ function init() {
     rootEl: els.remapView,
     midiClient: midi,
     audioEngine: audio,
-    onSlotsChanged: (updatedSlots, nextActive) => {
+    onSlotsChanged: (updatedSlots, nextActive, nextCustomChords) => {
       state.slots = updatedSlots.map(cloneSlot);
+      if (nextCustomChords) state.customChords = cloneCustomChords(nextCustomChords);
       state.activeSlot = nextActive;
       renderPlaySlotSelector();
+      updatePlayKeyboardView();
+    },
+    onCustomChordsChanged: (nextCustomChords) => {
+      state.customChords = cloneCustomChords(nextCustomChords);
       updatePlayKeyboardView();
     },
     onActiveSlotChanged: (nextActive) => {
@@ -712,12 +747,7 @@ function init() {
       activeHardwareKeys.clear();
       audio.allNotesOff();
       playKeyboard.clearAllHighlights();
-      remapStudio.setData({
-        slots: state.slots,
-        flashSlots: state.flashSlots,
-        activeSlot: state.activeSlot,
-        connected: false
-      });
+      syncRemapData();
       deviceUpdater.setDeviceState({ info: null, settings: state.deviceSettings });
     }
   });

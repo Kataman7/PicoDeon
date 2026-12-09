@@ -1,22 +1,33 @@
 import {
   ACT,
+  CHORD_CUSTOM_BASE,
+  CHORD_MAX_NOTES,
+  CHORD_MAX_OFFSETS,
+  CHORD_PRESET,
+  CHORD_PRESET_META,
   MATRIX_COLS,
   MATRIX_KEYS,
+  MAX_CUSTOM_CHORDS,
   NUM_SLOTS,
   autoFillRow,
+  cloneCustomChords,
   cloneEntry,
   cloneLayer,
   cloneSlot,
   createDefaultSlot,
+  createEmptyCustomChords,
   entriesEqual,
   formatKeyLabel,
   isBlackMidi,
+  matchBuiltInChord,
   midiToFullName,
   mirrorLayer,
+  resolveChordNotes,
   transposeLayer
 } from './notes.js';
 import {
   CMD,
+  encodeChordsPayload,
   encodeLayerPayload
 } from './protocol.js';
 import { createKeyboardView } from './keyboard.js';
@@ -25,28 +36,47 @@ const PIANO_OCTAVE_MIN = 0;
 const PIANO_OCTAVE_MAX_3OCT = 6;
 const PIANO_OCTAVE_MAX_2OCT = 7;
 
+const CHORD_PRESET_BTNS = [
+  { id: CHORD_PRESET.MAJ, label: 'Maj' },
+  { id: CHORD_PRESET.MIN, label: 'Min' },
+  { id: CHORD_PRESET.DOM7, label: '7' },
+  { id: CHORD_PRESET.MAJ7, label: 'M7' },
+  { id: CHORD_PRESET.MIN7, label: 'm7' },
+  { id: CHORD_PRESET.DIM7, label: 'Dim7' },
+  { id: CHORD_PRESET.SUS4, label: 'Sus4' },
+  { id: CHORD_PRESET.POWER5, label: '5' },
+  { id: CHORD_PRESET.OCTAVE, label: 'Oct' }
+];
+
 export function createRemapStudio({
   rootEl,
   midiClient,
   audioEngine,
   onSlotsChanged,
+  onCustomChordsChanged,
   onActiveSlotChanged,
   onStatus
 }) {
   let slots = [];
   let flashSnapshot = [];
+  let customChords = createEmptyCustomChords();
+  let flashCustomChords = createEmptyCustomChords();
+  let protocolVersion = 2;
   let activeSlot = 0;
   let activeLayer = 0;
   let selectedIdx = -1;
   let activeDockTab = 'note';
+  let activeChordMode = 'preset'; // 'preset' | 'custom'
+  let activeChordPreset = CHORD_PRESET.MAJ;
   let pianoBaseOctave = 3;
+  let chordPianoBaseOctave = 3;
   let autoAdvance = true;
   let solfege = false;
   let hardwareConnected = false;
   let swapMode = false;
-  let pianoAnimateTimer = null;
   let autoSaveTimer = null;
   let pendingFlashSave = false;
+  const pianoAnimTimers = new WeakMap();
 
   const compactPhoneQuery = window.matchMedia('(max-height: 540px), (max-width: 760px)');
 
@@ -83,6 +113,13 @@ export function createRemapStudio({
     pianoOctLabel: rootEl.querySelector('#remapPianoOctLabel'),
     btnPianoOctDown: rootEl.querySelector('#btnPianoOctDown'),
     btnPianoOctUp: rootEl.querySelector('#btnPianoOctUp'),
+    chordPresets: rootEl.querySelector('#remapChordPresets'),
+    btnChordPreview: rootEl.querySelector('#btnChordPreview'),
+    btnChordClear: rootEl.querySelector('#btnChordClear'),
+    btnChordOctDown: rootEl.querySelector('#btnChordOctDown'),
+    chordOctLabel: rootEl.querySelector('#remapChordOctLabel'),
+    btnChordOctUp: rootEl.querySelector('#btnChordOctUp'),
+    chordPianoKeys: rootEl.querySelector('#remapChordPianoKeys'),
     actionTiles: rootEl.querySelector('#remapActionTiles'),
     ccNumberSelect: rootEl.querySelector('#remapCcNumber'),
     ccValueInput: rootEl.querySelector('#remapCcValue'),
@@ -130,6 +167,7 @@ export function createRemapStudio({
   }
 
   function captureSnapshot(slot, layer, fullSlot, label) {
+    const chordsSnap = cloneCustomChords(customChords);
     if (fullSlot) {
       return {
         slot,
@@ -138,6 +176,7 @@ export function createRemapStudio({
           cloneLayer(slots[slot].layers[0]),
           cloneLayer(slots[slot].layers[1])
         ],
+        customChords: chordsSnap,
         label
       };
     }
@@ -145,6 +184,7 @@ export function createRemapStudio({
       slot,
       layer,
       entries: cloneLayer(slots[slot].layers[layer]),
+      customChords: chordsSnap,
       label
     };
   }
@@ -156,10 +196,65 @@ export function createRemapStudio({
     updateToolbarState();
   }
 
+  function customChordsEqual(a, b) {
+    for (let i = 0; i < MAX_CUSTOM_CHORDS; i++) {
+      for (let j = 0; j < CHORD_MAX_OFFSETS; j++) {
+        if ((a?.[i]?.[j] ?? 0) !== (b?.[i]?.[j] ?? 0)) return false;
+      }
+    }
+    return true;
+  }
+
+  function isCustomChordReferenced(customIdx, ignorePos = null) {
+    const targetParam2 = CHORD_CUSTOM_BASE + customIdx;
+    for (let s = 0; s < slots.length; s++) {
+      for (let l = 0; l < 2; l++) {
+        for (let i = 0; i < MATRIX_KEYS; i++) {
+          if (ignorePos && ignorePos.slot === s && ignorePos.layer === l && ignorePos.idx === i) continue;
+          const e = slots[s]?.layers[l]?.[i];
+          if (e?.type === ACT.CHORD && e.param2 === targetParam2) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function pruneUnusedCustomChords() {
+    let changed = false;
+    for (let i = 0; i < MAX_CUSTOM_CHORDS; i++) {
+      const hasVal = customChords[i].some((v) => v !== 0);
+      if (hasVal && !isCustomChordReferenced(i)) {
+        customChords[i].fill(0);
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  function allocateCustomChord(offsets, ignorePos = null) {
+    const norm = Array.from({ length: CHORD_MAX_OFFSETS }, (_, j) => offsets[j] ?? 0);
+    for (let i = 0; i < MAX_CUSTOM_CHORDS; i++) {
+      if (customChords[i].every((v, j) => v === norm[j])) {
+        return CHORD_CUSTOM_BASE + i;
+      }
+    }
+    for (let i = 0; i < MAX_CUSTOM_CHORDS; i++) {
+      if (!isCustomChordReferenced(i, ignorePos)) {
+        customChords[i] = norm;
+        return CHORD_CUSTOM_BASE + i;
+      }
+    }
+    return -1;
+  }
+
   function applyUndoRedo(fromStack, toStack) {
     if (fromStack.length === 0) return;
     const snap = fromStack.pop();
     toStack.push(captureSnapshot(snap.slot, snap.layer, snap.fullSlot, snap.label));
+    const prevChords = cloneCustomChords(customChords);
+    if (snap.customChords) {
+      customChords = cloneCustomChords(snap.customChords);
+    }
     if (snap.fullSlot) {
       slots[snap.slot].layers[0] = cloneLayer(snap.layers[0]);
       slots[snap.slot].layers[1] = cloneLayer(snap.layers[1]);
@@ -174,8 +269,12 @@ export function createRemapStudio({
       swapMode = false;
       syncLayerToDevice(snap.slot, snap.layer);
     }
+    if (!customChordsEqual(prevChords, customChords)) {
+      syncChordsToDevice();
+      onCustomChordsChanged?.(customChords);
+    }
     renderAll();
-    onSlotsChanged?.(slots, activeSlot);
+    onSlotsChanged?.(slots, activeSlot, customChords);
   }
 
   async function flushAutoSave() {
@@ -204,8 +303,22 @@ export function createRemapStudio({
     }, 800);
   }
 
+  async function syncChordsToDevice() {
+    if (!hardwareConnected || !midiClient.hasBidirectionalPort() || protocolVersion < 2) return;
+    try {
+      await midiClient.sendStatusCommand(CMD.SET_CHORDS, encodeChordsPayload(customChords), 2000);
+      scheduleAutoSave();
+    } catch (err) {
+      onStatus?.(err.message, true);
+    }
+  }
+
   async function syncKeyToDevice(slot, layer, keyIdx, entry) {
     if (!hardwareConnected || !midiClient.hasBidirectionalPort()) return;
+    if (entry.type === ACT.CHORD && protocolVersion < 2) {
+      onStatus?.('Update PicoDeon firmware to v2.4.0 in the Firmware tab to save chords on hardware', true);
+      return;
+    }
     try {
       await midiClient.sendStatusCommand(
         CMD.SET_KEY,
@@ -219,6 +332,10 @@ export function createRemapStudio({
 
   async function syncLayerToDevice(slot, layer) {
     if (!hardwareConnected || !midiClient.hasBidirectionalPort()) return;
+    if (protocolVersion < 2 && slots[slot].layers[layer].some((e) => e.type === ACT.CHORD)) {
+      onStatus?.('Update PicoDeon firmware to v2.4.0 in the Firmware tab to save chords on hardware', true);
+      return;
+    }
     try {
       await midiClient.sendStatusCommand(
         CMD.SET_LAYER,
@@ -253,11 +370,15 @@ export function createRemapStudio({
     pushUndo('assign');
     const clean = cloneEntry(entry);
     slots[activeSlot].layers[activeLayer][selectedIdx] = clean;
+    if (pruneUnusedCustomChords()) {
+      syncChordsToDevice();
+      onCustomChordsChanged?.(customChords);
+    }
     syncKeyToDevice(activeSlot, activeLayer, selectedIdx, clean);
     if (allowAdvance) advanceSelection();
     renderKeyboardState();
     updateToolbarState();
-    onSlotsChanged?.(slots, activeSlot);
+    onSlotsChanged?.(slots, activeSlot, customChords);
   }
 
   function swapKeys(fromIdx, toIdx) {
@@ -271,8 +392,9 @@ export function createRemapStudio({
     syncKeyToDevice(activeSlot, activeLayer, fromIdx, layer[fromIdx]);
     syncKeyToDevice(activeSlot, activeLayer, toIdx, layer[toIdx]);
     renderKeyboardState();
+    syncChordControlsFromSelection();
     updateToolbarState();
-    onSlotsChanged?.(slots, activeSlot);
+    onSlotsChanged?.(slots, activeSlot, customChords);
   }
 
   function renderSlotTabs() {
@@ -330,8 +452,15 @@ export function createRemapStudio({
         const row = Math.floor(selectedIdx / MATRIX_COLS) + 1;
         const col = (selectedIdx % MATRIX_COLS) + 1;
         const entry = currentLayerEntries()[selectedIdx];
-        const label = formatKeyLabel(entry, { solfege, includeOctave: true }) || 'Empty';
-        els.selectedBadge.textContent = `Row ${row} · Col ${col} — ${label}`;
+        const label = formatKeyLabel(entry, { solfege, includeOctave: true, customChords }) || 'Empty';
+        if (entry?.type === ACT.CHORD) {
+          const notes = resolveChordNotes(entry, customChords).map((m) => midiToFullName(m, solfege)).join(' ');
+          els.selectedBadge.textContent = compactPhoneQuery.matches
+            ? `Row ${row} · Col ${col} — ${label}`
+            : `Row ${row} · Col ${col} — ${label} (${notes})`;
+        } else {
+          els.selectedBadge.textContent = `Row ${row} · Col ${col} — ${label}`;
+        }
       }
     }
     return hasSelection && wasHidden;
@@ -346,16 +475,32 @@ export function createRemapStudio({
     });
   }
 
+  function syncChordControlsFromSelection() {
+    const entry = (selectedIdx >= 0 && selectedIdx < MATRIX_KEYS) ? currentLayerEntries()[selectedIdx] : null;
+    if (entry?.type === ACT.CHORD) {
+      const cid = entry.param2 ?? 0;
+      if (cid >= CHORD_CUSTOM_BASE) {
+        activeChordMode = 'custom';
+      } else if (CHORD_PRESET_META[cid]) {
+        activeChordMode = 'preset';
+        activeChordPreset = cid;
+      }
+    }
+    renderChordPresetButtons();
+  }
+
   function renderKeyboardState() {
-    kbd.setLayer(currentLayerEntries());
+    kbd.setLayer(currentLayerEntries(), customChords);
     kbd.setNotation({ solfege, includeOctave: true });
     kbd.setSelected(selectedIdx);
     kbd.setDirtySet(computeDirtySet());
     const justOpened = renderGuidedPromptAndDock();
     if (justOpened && activeDockTab === 'note') {
       renderMiniPiano({ animate: true, direction: 1 });
+    } else if (justOpened && activeDockTab === 'chord') {
+      renderChordMiniPiano({ animate: true, direction: 1 });
     } else {
-      updateMiniPianoHighlight();
+      updateAllPianoHighlights();
     }
   }
 
@@ -369,45 +514,55 @@ export function createRemapStudio({
     }
   }
 
-  function getSelectedNoteMidi() {
-    const selectedEntry = (selectedIdx >= 0 && selectedIdx < MATRIX_KEYS)
+  function getSelectedNoteSet() {
+    const entry = (selectedIdx >= 0 && selectedIdx < MATRIX_KEYS)
       ? currentLayerEntries()[selectedIdx]
       : null;
-    return selectedEntry?.type === ACT.NOTE ? selectedEntry.param1 : -1;
+    if (!entry) return new Set();
+    if (entry.type === ACT.NOTE) return new Set([entry.param1]);
+    if (entry.type === ACT.CHORD) return new Set(resolveChordNotes(entry, customChords));
+    return new Set();
   }
 
-  function updateMiniPianoHighlight() {
-    const currentNoteMidi = getSelectedNoteMidi();
-    els.pianoKeys.querySelectorAll('.piano-key[data-midi]').forEach((btn) => {
-      btn.classList.toggle('current-note', Number(btn.dataset.midi) === currentNoteMidi);
+  function updatePianoHighlightIn(containerEl, activeSet) {
+    if (!containerEl) return;
+    containerEl.querySelectorAll('.piano-key[data-midi]').forEach((btn) => {
+      btn.classList.toggle('current-note', activeSet.has(Number(btn.dataset.midi)));
     });
   }
 
-  function clearPianoEntranceAnimation() {
-    if (pianoAnimateTimer) {
-      clearTimeout(pianoAnimateTimer);
-      pianoAnimateTimer = null;
+  function updateAllPianoHighlights() {
+    const entry = (selectedIdx >= 0 && selectedIdx < MATRIX_KEYS)
+      ? currentLayerEntries()[selectedIdx]
+      : null;
+    const noteSet = entry?.type === ACT.NOTE ? new Set([entry.param1]) : new Set();
+    updatePianoHighlightIn(els.pianoKeys, noteSet);
+    updatePianoHighlightIn(els.chordPianoKeys, getSelectedNoteSet());
+  }
+
+  function clearPianoEntranceAnimation(containerEl) {
+    if (!containerEl) return;
+    const t = pianoAnimTimers.get(containerEl);
+    if (t) {
+      clearTimeout(t);
+      pianoAnimTimers.delete(containerEl);
     }
-    els.pianoKeys.classList.remove('piano-animate');
-    els.pianoKeys.querySelectorAll('.piano-key').forEach((keyBtn) => {
+    containerEl.classList.remove('piano-animate');
+    containerEl.querySelectorAll('.piano-key').forEach((keyBtn) => {
       keyBtn.style.animationDelay = '';
     });
   }
 
-  function renderMiniPiano({ animate = false, direction = 1 } = {}) {
-    if (pianoAnimateTimer) {
-      clearTimeout(pianoAnimateTimer);
-      pianoAnimateTimer = null;
-    }
+  function renderPianoInto(containerEl, labelEl, baseOctave, { activeSet, onKeyClick, animate = false, direction = 1 } = {}) {
+    if (!containerEl) return baseOctave;
+    clearPianoEntranceAnimation(containerEl);
 
     const span = getPianoOctaveSpan();
     const maxBase = getPianoMaxBaseOctave();
-    if (pianoBaseOctave > maxBase) pianoBaseOctave = maxBase;
-    const startMidi = (pianoBaseOctave + 1) * 12;
+    const clampedBase = Math.min(baseOctave, maxBase);
+    const startMidi = (clampedBase + 1) * 12;
     const count = span * 12 + 1;
-    els.pianoOctLabel.textContent = `C${pianoBaseOctave} – C${pianoBaseOctave + span}`;
-
-    const currentNoteMidi = getSelectedNoteMidi();
+    if (labelEl) labelEl.textContent = `C${clampedBase} – C${clampedBase + span}`;
 
     const whiteRow = document.createElement('div');
     whiteRow.className = 'piano-whites';
@@ -426,7 +581,7 @@ export function createRemapStudio({
       const m = startMidi + i;
       if (m > 127) break;
       const black = isBlackMidi(m);
-      const isCurrent = m === currentNoteMidi;
+      const isCurrent = activeSet?.has(m);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.dataset.midi = String(m);
@@ -454,7 +609,7 @@ export function createRemapStudio({
       };
 
       btn.addEventListener('pointerdown', () => {
-        clearPianoEntranceAnimation();
+        clearPianoEntranceAnimation(containerEl);
         if (pressReleaseTimer) {
           clearTimeout(pressReleaseTimer);
           pressReleaseTimer = null;
@@ -468,7 +623,7 @@ export function createRemapStudio({
 
       btn.addEventListener('click', (e) => {
         if (e.detail === 0) {
-          clearPianoEntranceAnimation();
+          clearPianoEntranceAnimation(containerEl);
           if (pressReleaseTimer) clearTimeout(pressReleaseTimer);
           btn.classList.add('pressed');
           pressReleaseTimer = setTimeout(() => {
@@ -476,8 +631,7 @@ export function createRemapStudio({
             btn.classList.remove('pressed');
           }, 130);
         }
-        audioEngine.previewNote(m, 240);
-        assignSelectedKey({ type: ACT.NOTE, param1: m, param2: 0 });
+        onKeyClick?.(m);
       });
 
       if (!black) {
@@ -501,16 +655,156 @@ export function createRemapStudio({
       }
     }
 
-    els.pianoKeys.classList.remove('piano-animate');
-    els.pianoKeys.innerHTML = '';
+    containerEl.innerHTML = '';
     if (animate) {
       void els.editorArea.offsetHeight;
-      els.pianoKeys.classList.add('piano-animate');
+      containerEl.classList.add('piano-animate');
       const totalDurationMs = 160 + Math.max(0, whiteCount - 1) * 24 + 500;
-      pianoAnimateTimer = setTimeout(clearPianoEntranceAnimation, totalDurationMs);
+      pianoAnimTimers.set(containerEl, setTimeout(() => clearPianoEntranceAnimation(containerEl), totalDurationMs));
     }
-    els.pianoKeys.appendChild(whiteRow);
-    els.pianoKeys.appendChild(blackRow);
+    containerEl.appendChild(whiteRow);
+    containerEl.appendChild(blackRow);
+    return clampedBase;
+  }
+
+  function renderMiniPiano(opts = {}) {
+    const entry = (selectedIdx >= 0 && selectedIdx < MATRIX_KEYS) ? currentLayerEntries()[selectedIdx] : null;
+    const activeSet = entry?.type === ACT.NOTE ? new Set([entry.param1]) : new Set();
+    pianoBaseOctave = renderPianoInto(els.pianoKeys, els.pianoOctLabel, pianoBaseOctave, {
+      ...opts,
+      activeSet,
+      onKeyClick: (m) => {
+        audioEngine.previewNote(m, 240);
+        assignSelectedKey({ type: ACT.NOTE, param1: m, param2: 0 });
+      }
+    });
+  }
+
+  function applyCustomChordNotes(sortedNotes) {
+    if (selectedIdx < 0 || selectedIdx >= MATRIX_KEYS) return;
+    if (sortedNotes.length === 0) {
+      assignSelectedKey({ type: ACT.NONE, param1: 0, param2: 0 }, { allowAdvance: false });
+      return;
+    }
+    if (sortedNotes.length === 1) {
+      audioEngine.previewNote(sortedNotes[0], 240);
+      assignSelectedKey({ type: ACT.NOTE, param1: sortedNotes[0], param2: 0 }, { allowAdvance: false });
+      return;
+    }
+
+    audioEngine.previewChord(sortedNotes, 360);
+    const matched = matchBuiltInChord(sortedNotes);
+    if (matched) {
+      assignSelectedKey({ type: ACT.CHORD, param1: matched.root, param2: matched.presetId }, { allowAdvance: false });
+      return;
+    }
+
+    const span = sortedNotes[sortedNotes.length - 1] - sortedNotes[0];
+    if (span > 48) {
+      onStatus?.('Custom chord span cannot exceed 4 octaves', true);
+      return;
+    }
+    let root = sortedNotes[0];
+    if (span > 24) {
+      const mid = (sortedNotes[0] + sortedNotes[sortedNotes.length - 1]) / 2;
+      root = sortedNotes.reduce((best, n) => (Math.abs(n - mid) < Math.abs(best - mid) ? n : best), sortedNotes[0]);
+      if (sortedNotes.some((n) => Math.abs(n - root) > 24)) {
+        onStatus?.('Custom chord notes must stay within ±2 octaves of root', true);
+        return;
+      }
+    }
+    const offsets = sortedNotes.filter((n) => n !== root).map((n) => n - root).slice(0, CHORD_MAX_OFFSETS);
+
+    pushUndo('chord-custom');
+    const customId = allocateCustomChord(offsets, { slot: activeSlot, layer: activeLayer, idx: selectedIdx });
+    if (customId < 0) {
+      undoStack.pop();
+      updateToolbarState();
+      onStatus?.(`Custom chord table full (max ${MAX_CUSTOM_CHORDS} unique chords)`, true);
+      return;
+    }
+    const clean = { type: ACT.CHORD, param1: root, param2: customId };
+    slots[activeSlot].layers[activeLayer][selectedIdx] = clean;
+    pruneUnusedCustomChords();
+    syncChordsToDevice();
+    syncKeyToDevice(activeSlot, activeLayer, selectedIdx, clean);
+    onCustomChordsChanged?.(customChords);
+    renderKeyboardState();
+    updateToolbarState();
+    onSlotsChanged?.(slots, activeSlot, customChords);
+  }
+
+  function handleChordPianoClick(midi) {
+    if (selectedIdx < 0 || selectedIdx >= MATRIX_KEYS) return;
+    if (activeChordMode === 'preset') {
+      const entry = { type: ACT.CHORD, param1: midi, param2: activeChordPreset };
+      audioEngine.previewChord(resolveChordNotes(entry, customChords), 360);
+      assignSelectedKey(entry);
+      return;
+    }
+
+    const curSet = getSelectedNoteSet();
+    if (curSet.has(midi)) {
+      curSet.delete(midi);
+    } else {
+      if (curSet.size >= CHORD_MAX_NOTES) {
+        onStatus?.(`Max ${CHORD_MAX_NOTES} notes per chord`, true);
+        return;
+      }
+      curSet.add(midi);
+    }
+    const sorted = Array.from(curSet).sort((a, b) => a - b);
+    applyCustomChordNotes(sorted);
+  }
+
+  function renderChordMiniPiano(opts = {}) {
+    chordPianoBaseOctave = renderPianoInto(els.chordPianoKeys, els.chordOctLabel, chordPianoBaseOctave, {
+      ...opts,
+      activeSet: getSelectedNoteSet(),
+      onKeyClick: handleChordPianoClick
+    });
+  }
+
+  function renderChordPresetButtons() {
+    if (!els.chordPresets) return;
+    els.chordPresets.innerHTML = '';
+    for (const p of CHORD_PRESET_BTNS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isActive = activeChordMode === 'preset' && (
+        activeChordPreset === p.id ||
+        (p.id === CHORD_PRESET.MAJ && activeChordPreset === CHORD_PRESET.STRADELLA_MAJ) ||
+        (p.id === CHORD_PRESET.MIN && activeChordPreset === CHORD_PRESET.STRADELLA_MIN) ||
+        (p.id === CHORD_PRESET.DOM7 && activeChordPreset === CHORD_PRESET.STRADELLA_7) ||
+        (p.id === CHORD_PRESET.DIM7 && activeChordPreset === CHORD_PRESET.STRADELLA_DIM7)
+      );
+      btn.className = `chord-preset-btn${isActive ? ' active' : ''}`;
+      btn.textContent = p.label;
+      btn.title = `${CHORD_PRESET_META[p.id]?.label || p.label} chord preset`;
+      btn.addEventListener('click', () => {
+        activeChordMode = 'preset';
+        activeChordPreset = p.id;
+        renderChordPresetButtons();
+        const cur = (selectedIdx >= 0 && selectedIdx < MATRIX_KEYS) ? currentLayerEntries()[selectedIdx] : null;
+        if (cur && (cur.type === ACT.NOTE || cur.type === ACT.CHORD)) {
+          const updated = { type: ACT.CHORD, param1: cur.param1, param2: p.id };
+          audioEngine.previewChord(resolveChordNotes(updated, customChords), 360);
+          assignSelectedKey(updated, { allowAdvance: false });
+        }
+      });
+      els.chordPresets.appendChild(btn);
+    }
+
+    const customBtn = document.createElement('button');
+    customBtn.type = 'button';
+    customBtn.className = `chord-preset-btn${activeChordMode === 'custom' ? ' active' : ''}`;
+    customBtn.textContent = 'Custom';
+    customBtn.title = 'Build a free chord (click up to 6 keys)';
+    customBtn.addEventListener('click', () => {
+      activeChordMode = 'custom';
+      renderChordPresetButtons();
+    });
+    els.chordPresets.appendChild(customBtn);
   }
 
   function renderActionTiles() {
@@ -567,10 +861,26 @@ export function createRemapStudio({
     pushUndo('revert', true);
     slots[activeSlot] = cloneSlot(refSlot);
     swapMode = false;
+    const prevChords = cloneCustomChords(customChords);
+    for (let l = 0; l < 2; l++) {
+      for (const e of slots[activeSlot].layers[l]) {
+        if (e.type === ACT.CHORD && e.param2 >= CHORD_CUSTOM_BASE) {
+          const cIdx = e.param2 - CHORD_CUSTOM_BASE;
+          if (cIdx < MAX_CUSTOM_CHORDS && flashCustomChords[cIdx]) {
+            customChords[cIdx] = [...flashCustomChords[cIdx]];
+          }
+        }
+      }
+    }
+    pruneUnusedCustomChords();
+    if (!customChordsEqual(prevChords, customChords)) {
+      syncChordsToDevice();
+      onCustomChordsChanged?.(customChords);
+    }
     syncLayerToDevice(activeSlot, 0);
     syncLayerToDevice(activeSlot, 1);
     renderAll();
-    onSlotsChanged?.(slots, activeSlot);
+    onSlotsChanged?.(slots, activeSlot, customChords);
     onStatus?.(`Reverted ${slots[activeSlot]?.name || `Layout ${activeSlot + 1}`} to session start`);
   }
 
@@ -585,10 +895,14 @@ export function createRemapStudio({
       layers: def.layers
     };
     swapMode = false;
+    if (pruneUnusedCustomChords()) {
+      syncChordsToDevice();
+      onCustomChordsChanged?.(customChords);
+    }
     syncLayerToDevice(activeSlot, 0);
     syncLayerToDevice(activeSlot, 1);
     renderAll();
-    onSlotsChanged?.(slots, activeSlot);
+    onSlotsChanged?.(slots, activeSlot, customChords);
     onStatus?.(`Reset ${slotName} to factory default`);
   }
 
@@ -603,10 +917,14 @@ export function createRemapStudio({
       layer[i] = { type: ACT.NONE, param1: 0, param2: 0 };
     }
     slots[activeSlot].layers[activeLayer] = layer;
+    if (pruneUnusedCustomChords()) {
+      syncChordsToDevice();
+      onCustomChordsChanged?.(customChords);
+    }
     syncLayerToDevice(activeSlot, activeLayer);
     renderKeyboardState();
     updateToolbarState();
-    onSlotsChanged?.(slots, activeSlot);
+    onSlotsChanged?.(slots, activeSlot, customChords);
     onStatus?.(`Cleared Layout ${activeSlot + 1} (${activeLayer ? 'Fn' : 'Base'})`);
   }
 
@@ -616,6 +934,8 @@ export function createRemapStudio({
     renderKeyboardState();
     renderDockTabs();
     renderMiniPiano();
+    renderChordPresetButtons();
+    renderChordMiniPiano();
     updateToolbarState();
   }
 
@@ -650,6 +970,7 @@ export function createRemapStudio({
 
     compactPhoneQuery.addEventListener('change', () => {
       renderMiniPiano();
+      renderChordMiniPiano();
     });
 
     kbd.setCallbacks({
@@ -667,14 +988,19 @@ export function createRemapStudio({
         selectedIdx = idx;
         kbd.setSelected(idx);
         const justOpened = renderGuidedPromptAndDock();
+        syncChordControlsFromSelection();
         if (justOpened && activeDockTab === 'note') {
           renderMiniPiano({ animate: true, direction: 1 });
+        } else if (justOpened && activeDockTab === 'chord') {
+          renderChordMiniPiano({ animate: true, direction: 1 });
         } else {
-          updateMiniPianoHighlight();
+          updateAllPianoHighlights();
         }
         const entry = currentLayerEntries()[idx];
         if (entry?.type === ACT.NOTE) {
           audioEngine.previewNote(entry.param1, 200);
+        } else if (entry?.type === ACT.CHORD) {
+          audioEngine.previewChord(resolveChordNotes(entry, customChords), 320);
         }
       },
       onSwap: swapKeys
@@ -696,6 +1022,9 @@ export function createRemapStudio({
         renderDockTabs();
         if (prevTab !== 'note' && activeDockTab === 'note') {
           renderMiniPiano({ animate: true, direction: 1 });
+        } else if (prevTab !== 'chord' && activeDockTab === 'chord') {
+          syncChordControlsFromSelection();
+          renderChordMiniPiano({ animate: true, direction: 1 });
         }
       });
     });
@@ -753,6 +1082,28 @@ export function createRemapStudio({
       }
     });
 
+    els.btnChordOctDown?.addEventListener('click', () => {
+      if (chordPianoBaseOctave > PIANO_OCTAVE_MIN) {
+        chordPianoBaseOctave--;
+        renderChordMiniPiano({ animate: true, direction: -1 });
+      }
+    });
+    els.btnChordOctUp?.addEventListener('click', () => {
+      if (chordPianoBaseOctave < getPianoMaxBaseOctave()) {
+        chordPianoBaseOctave++;
+        renderChordMiniPiano({ animate: true, direction: 1 });
+      }
+    });
+    els.btnChordPreview?.addEventListener('click', () => {
+      const notes = Array.from(getSelectedNoteSet()).sort((a, b) => a - b);
+      if (notes.length > 0) audioEngine.previewChord(notes, 380);
+    });
+    els.btnChordClear?.addEventListener('click', () => {
+      if (selectedIdx >= 0 && selectedIdx < MATRIX_KEYS) {
+        assignSelectedKey({ type: ACT.NONE, param1: 0, param2: 0 }, { allowAdvance: false });
+      }
+    });
+
     els.btnAssignCc.addEventListener('click', () => {
       const cc = Math.max(0, Math.min(127, parseInt(els.ccNumberSelect.value, 10) || 64));
       const val = Math.max(0, Math.min(127, parseInt(els.ccValueInput.value, 10) || 127));
@@ -772,9 +1123,22 @@ export function createRemapStudio({
     });
   }
 
-  function setData({ slots: nextSlots, flashSlots: nextFlash, activeSlot: nextActive, connected }) {
+  function setData({
+    slots: nextSlots,
+    flashSlots: nextFlash,
+    customChords: nextCustomChords,
+    flashCustomChords: nextFlashChords,
+    activeSlot: nextActive,
+    connected,
+    protocolVersion: nextProtoVer
+  }) {
     slots = nextSlots.map(cloneSlot);
     flashSnapshot = (nextFlash || nextSlots).map(cloneSlot);
+    if (nextCustomChords) customChords = cloneCustomChords(nextCustomChords);
+    if (nextFlashChords || nextCustomChords) {
+      flashCustomChords = cloneCustomChords(nextFlashChords || nextCustomChords);
+    }
+    if (nextProtoVer !== undefined) protocolVersion = nextProtoVer;
     activeSlot = slots.length ? Math.max(0, Math.min(slots.length - 1, nextActive ?? 0)) : 0;
     hardwareConnected = Boolean(connected);
     if (!hardwareConnected) {
@@ -786,7 +1150,7 @@ export function createRemapStudio({
     }
     undoStack.length = 0;
     redoStack.length = 0;
-    kbd.build(currentLayerEntries(), { includeOctave: true, solfege });
+    kbd.build(currentLayerEntries(), { includeOctave: true, solfege, customChords });
     renderActionTiles();
     renderAll();
   }
@@ -795,6 +1159,7 @@ export function createRemapStudio({
     solfege = Boolean(enabled);
     renderKeyboardState();
     renderMiniPiano();
+    renderChordMiniPiano();
   }
 
   function handlePhysicalMatrix(evt) {
@@ -805,10 +1170,13 @@ export function createRemapStudio({
       selectedIdx = evt.keyIdx;
       kbd.setSelected(selectedIdx);
       const justOpened = renderGuidedPromptAndDock();
+      syncChordControlsFromSelection();
       if (justOpened && activeDockTab === 'note') {
         renderMiniPiano({ animate: true, direction: 1 });
+      } else if (justOpened && activeDockTab === 'chord') {
+        renderChordMiniPiano({ animate: true, direction: 1 });
       } else {
-        updateMiniPianoHighlight();
+        updateAllPianoHighlights();
       }
     }
   }
@@ -829,12 +1197,14 @@ export function createRemapStudio({
   }
 
   function replayPianoEntrance() {
-    if (selectedIdx >= 0 && selectedIdx < MATRIX_KEYS && activeDockTab === 'note') {
-      renderMiniPiano({ animate: true, direction: 1 });
+    if (selectedIdx >= 0 && selectedIdx < MATRIX_KEYS) {
+      if (activeDockTab === 'note') renderMiniPiano({ animate: true, direction: 1 });
+      else if (activeDockTab === 'chord') renderChordMiniPiano({ animate: true, direction: 1 });
     }
   }
 
   renderActionTiles();
+  renderChordPresetButtons();
   wireEvents();
 
   return {

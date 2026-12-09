@@ -8,17 +8,22 @@ extern "C" {
 #endif
 
 #define FW_VERSION_MAJOR    2u
-#define FW_VERSION_MINOR    3u
+#define FW_VERSION_MINOR    4u
 #define FW_VERSION_PATCH    0u
-#define PROTOCOL_VERSION    1u
+#define PROTOCOL_VERSION    2u
 #define HW_REV              1u
 
 #define MATRIX_ROWS         5u
 #define MATRIX_COLS         12u
 #define MATRIX_KEYS         (MATRIX_ROWS * MATRIX_COLS)
 
-#define NUM_SLOTS           7u
+#define NUM_SLOTS           8u
 #define NUM_LAYERS          2u
+
+#define CHORD_MAX_NOTES     6u
+#define CHORD_MAX_OFFSETS   (CHORD_MAX_NOTES - 1u)
+#define MAX_CUSTOM_CHORDS   32u
+#define CHORD_CUSTOM_BASE   128u
 
 #define SYSEX_START         0xF0u
 #define SYSEX_END           0xF7u
@@ -43,6 +48,8 @@ extern "C" {
 #define CMD_SAVE_CONFIG     0x18u
 #define CMD_RELOAD_CONFIG   0x19u
 #define CMD_FACTORY_RESET   0x1Au
+#define CMD_GET_CHORDS      0x1Bu
+#define CMD_SET_CHORDS      0x1Cu
 
 #define CMD_OTA_BEGIN       0x20u
 #define CMD_OTA_CHUNK       0x21u
@@ -82,12 +89,36 @@ typedef enum {
     ACT_TRANSPOSE_UP    = 5,
     ACT_TRANSPOSE_RESET = 6,
     ACT_FN              = 7,
-    ACT_SLOT_SET        = 8,  /* param1: slot 0..6 */
+    ACT_SLOT_SET        = 8,  /* param1: slot 0..7 */
     ACT_SLOT_NEXT       = 9,
     ACT_MIDI_CC         = 10, /* param1: CC# 0..127, param2: value 0..127 */
     ACT_BOOTLOADER      = 11,
-    ACT_MAX             = 12
+    ACT_CHORD           = 12, /* param1: root MIDI note 0..127, param2: chord preset or 128..159 custom */
+    ACT_MAX             = 13
 } key_action_type_t;
+
+typedef enum {
+    CHORD_MAJ            = 0,  /* 0, 4, 7 */
+    CHORD_MIN            = 1,  /* 0, 3, 7 */
+    CHORD_DOM7           = 2,  /* 0, 4, 7, 10 */
+    CHORD_MAJ7           = 3,  /* 0, 4, 7, 11 */
+    CHORD_MIN7           = 4,  /* 0, 3, 7, 10 */
+    CHORD_DIM7           = 5,  /* 0, 3, 6, 9 */
+    CHORD_SUS2           = 6,  /* 0, 2, 7 */
+    CHORD_SUS4           = 7,  /* 0, 5, 7 */
+    CHORD_AUG            = 8,  /* 0, 4, 8 */
+    CHORD_POWER5         = 9,  /* 0, 7 */
+    CHORD_OCTAVE         = 10, /* 0, 12 */
+    CHORD_DIM            = 11, /* 0, 3, 6 */
+    CHORD_STRADELLA_MAJ  = 16, /* 1-octave folded 0, 4, 7 */
+    CHORD_STRADELLA_MIN  = 17, /* 1-octave folded 0, 3, 7 */
+    CHORD_STRADELLA_7    = 18, /* 1-octave folded 0, 4, 10 (omitted 5th) */
+    CHORD_STRADELLA_DIM7 = 19  /* 1-octave folded 0, 3, 9 (omitted 5th) */
+} chord_preset_t;
+
+typedef struct __attribute__((packed)) {
+    int8_t offsets[CHORD_MAX_OFFSETS]; /* semitones from root (-24..+24), 0 = unused */
+} custom_chord_t;
 
 typedef struct __attribute__((packed)) {
     uint8_t type;
